@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# Data: raw downloads and the local database are rebuilt by `geosrc ingest`.
+# Small, dated snapshots in data/processed/ ARE committed so the app runs offline.
+data/raw/**
+!data/raw/.gitkeep
+*.duckdb
+*.duckdb.wal
+
+# Secrets and local settings
+.env
+.streamlit/secrets.toml
+
+# OS and editors
+.DS_Store
+.vscode/
+.idea/

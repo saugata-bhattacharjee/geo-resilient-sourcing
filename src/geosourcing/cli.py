@@ -1,0 +1,90 @@
+"""Command line: `uv run geosrc <command>`.
+
+geosrc demo                 compare the named portfolios and print the frontier
+geosrc ingest all           download Comext, GPR and the price index
+geosrc ingest comext        German chip imports (annual; --monthly for monthly)
+geosrc ingest gpr [--file]  Geopolitical Risk index (or a file you downloaded)
+geosrc ingest ppi           US semiconductor producer prices
+geosrc check                list assumptions that still need a source
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+import pandas as pd
+
+
+def _demo(args) -> None:
+    from geosourcing.config import load_assumptions
+    from geosourcing.model import build_inputs
+    from geosourcing.optimise import efficient_frontier
+    from geosourcing.scenarios import sample_outages
+    from geosourcing.simulate import summarise
+
+    a = load_assumptions()
+    m = build_inputs(a)
+    F = sample_outages(m, a.simulation.n_years, a.simulation.seed)
+    pd.set_option("display.width", 160)
+    print(f"DEMO assumptions ({len(a.placeholders())} still placeholders): not results.\n")
+    summary = summarise(m, F, a.portfolios, a.simulation.cvar_alpha)
+    rounding = {"expected_cost": 0, "var": 0, "cvar": 0, "p_shortage": 3}
+    print(summary.round(rounding).to_string(index=False))
+    print("\nEfficient frontier (shares per country):")
+    print(
+        efficient_frontier(m, F, a.simulation.cvar_alpha, n_points=6)
+        .round(3)
+        .to_string(index=False)
+    )
+
+
+def _ingest(args) -> None:
+    from geosourcing.ingest import comext, gpr, ppi
+    from geosourcing.ingest.store import refresh_catalogue
+
+    jobs = {
+        "comext": lambda: comext.run("M" if args.monthly else "A"),
+        "gpr": lambda: gpr.run(args.file),
+        "ppi": ppi.run,
+    }
+    names = list(jobs) if args.source == "all" else [args.source]
+    failed = []
+    for name in names:
+        print(f"-> {name} ...", flush=True)
+        try:
+            df = jobs[name]()
+            print(f"   ok: {len(df):,} rows")
+        except Exception as exc:  # report and continue with the next source
+            failed.append(name)
+            print(f"   FAILED: {exc}")
+    print("Tables:", ", ".join(refresh_catalogue()) or "none")
+    if failed:
+        sys.exit(f"Failed: {', '.join(failed)}. Send the message above to your teammate or Claude.")
+
+
+def _check(args) -> None:
+    from geosourcing.config import load_assumptions
+
+    todo = load_assumptions().placeholders()
+    print(f"{len(todo)} assumptions still need a source:")
+    for path in todo:
+        print("  -", path)
+
+
+def main(argv: list[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(prog="geosrc", description=__doc__.splitlines()[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("demo").set_defaults(func=_demo)
+    sub.add_parser("check").set_defaults(func=_check)
+    ing = sub.add_parser("ingest")
+    ing.add_argument("source", choices=["all", "comext", "gpr", "ppi"])
+    ing.add_argument("--monthly", action="store_true", help="Comext monthly instead of annual")
+    ing.add_argument("--file", help="GPR Excel file downloaded by hand")
+    ing.set_defaults(func=_ingest)
+    args = parser.parse_args(argv)
+    args.func(args)
+
+
+if __name__ == "__main__":
+    main()

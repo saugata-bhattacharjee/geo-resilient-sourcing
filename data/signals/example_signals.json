@@ -1,0 +1,13 @@
+[
+  {
+    "signal_id": "example-2025-10-04-cn-export",
+    "observed_at": "2025-10-04T00:00:00Z",
+    "country": "CN",
+    "category": "export_control",
+    "severity": 0.8,
+    "confidence": 0.9,
+    "source": "Example only: format for the n8n Risk Control Tower",
+    "url": "https://www.euronews.com/",
+    "expires_at": "2025-11-09T00:00:00Z"
+  }
+]

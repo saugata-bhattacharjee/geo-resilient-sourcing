@@ -1,0 +1,51 @@
+import numpy as np
+import pytest
+
+from geosourcing.scenarios import replay_matrix, sample_outages
+from geosourcing.simulate import portfolio_costs, summarise
+
+
+def test_outages_are_shares_of_a_year(outages, inputs):
+    assert outages.shape == (4000, inputs.n)
+    assert outages.min() >= 0 and outages.max() <= 1
+
+
+def test_same_seed_same_years(inputs):
+    a = sample_outages(inputs, 500, seed=1)
+    b = sample_outages(inputs, 500, seed=1)
+    assert np.array_equal(a, b)
+
+
+def test_hit_rate_close_to_assumed_probability(inputs):
+    F = sample_outages(inputs.with_values(blocs=[]), 50_000, seed=3)
+    observed = (F > 0).mean(axis=0)
+    assert np.allclose(observed, inputs.p, atol=0.005)
+
+
+def test_no_outage_costs_only_buying(inputs):
+    F = np.zeros((10, inputs.n))
+    w = inputs.weights({"EU": 1.0})
+    costs = portfolio_costs(inputs, F, w)
+    expected = inputs.demand * inputs.unit_cost()[inputs.codes.index("EU")]
+    assert np.allclose(costs, expected)
+
+
+def test_outage_shorter_than_stock_costs_nothing_extra(inputs):
+    weeks = inputs.stock_weeks - 1
+    F = replay_matrix(inputs, {"CN": weeks})
+    w = inputs.weights({"CN": 1.0})
+    buying = inputs.demand * inputs.unit_cost()[inputs.codes.index("CN")]
+    assert portfolio_costs(inputs, F, w)[0, 0] == pytest.approx(buying)
+
+
+def test_diversifying_lowers_nexperia_replay_cost(assumptions, inputs):
+    F = replay_matrix(inputs, assumptions.replays["nexperia_2025"].outage_weeks)
+    all_cn = portfolio_costs(inputs, F, inputs.weights({"CN": 1.0}))[0, 0]
+    mixed = portfolio_costs(inputs, F, inputs.weights({"CN": 0.5, "EU": 0.5}))[0, 0]
+    assert mixed < all_cn
+
+
+def test_summary_has_one_row_per_portfolio(assumptions, inputs, outages):
+    df = summarise(inputs, outages, assumptions.portfolios)
+    assert list(df["portfolio"]) == list(assumptions.portfolios)
+    assert (df["cvar"] >= df["expected_cost"]).all()

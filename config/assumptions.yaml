@@ -1,0 +1,116 @@
+# Model assumptions for the sourcing simulation.
+#
+# STATUS: DEMO VALUES (sprint 0). They are plausible placeholders so the engine
+# can run end to end. They are NOT results and must not be quoted in the paper.
+# Sprint 2 replaces each `base` with a sourced value and keeps `low`/`high`
+# for the sensitivity analysis. Every value needs a `source` before code freeze.
+#
+# Units:
+#   demand_units          chips per year for one chip category
+#   price                 EUR per chip (relative levels matter more than the level)
+#   p_disruption          probability that the country has a cutoff in a given year
+#   outage_weeks_median   median length of a cutoff in weeks (lognormal)
+#   max_share             capacity or contract limit on the share from one country
+
+meta:
+  version: "0.1.0-demo"
+  chip_category: "Automotive discrete semiconductors (HS 8541)"
+  buyer: "Illustrative German Tier-1 supplier"
+  status: demo
+
+buyer:
+  demand_units: 10_000_000
+  safety_stock_weeks:
+    base: 4
+    low: 2
+    high: 8
+    source: "PLACEHOLDER: press reports of weeks of chip stock at carmakers (ACEA, Oct 2025)"
+  holding_cost_rate:
+    base: 0.25
+    low: 0.15
+    high: 0.35
+    source: "PLACEHOLDER: textbook range for annual inventory holding cost as share of item value"
+  shortage_cost_per_unit:
+    base: 2.0
+    low: 0.5
+    high: 10.0
+    source: "PLACEHOLDER: net cost per missing chip after spot buying and expediting (5x to 100x the price); the single most important assumption, see sensitivity"
+  outage_sigma:
+    base: 0.6
+    source: "PLACEHOLDER: spread of the lognormal outage length"
+
+countries:
+  CN:
+    name: "China"
+    price: {base: 0.100, low: 0.090, high: 0.110, source: "PLACEHOLDER"}
+    p_disruption: {base: 0.06, low: 0.03, high: 0.12, source: "PLACEHOLDER: to be derived from GPR (sprint 2)"}
+    outage_weeks_median: {base: 10, low: 6, high: 20, source: "PLACEHOLDER: Nexperia 2025 ran about 5 to 6 weeks"}
+    max_share: 1.0
+    shoring: "offshore"
+  MY:
+    name: "Malaysia"
+    price: {base: 0.106, low: 0.095, high: 0.115, source: "PLACEHOLDER"}
+    p_disruption: {base: 0.02, low: 0.01, high: 0.05, source: "PLACEHOLDER"}
+    outage_weeks_median: {base: 6, low: 3, high: 12, source: "PLACEHOLDER"}
+    max_share: 0.5
+    shoring: "middle-power anchoring"
+  PH:
+    name: "Philippines"
+    price: {base: 0.105, low: 0.095, high: 0.115, source: "PLACEHOLDER"}
+    p_disruption: {base: 0.03, low: 0.015, high: 0.06, source: "PLACEHOLDER: includes typhoon risk"}
+    outage_weeks_median: {base: 6, low: 3, high: 12, source: "PLACEHOLDER"}
+    max_share: 0.4
+    shoring: "middle-power anchoring"
+  JP:
+    name: "Japan"
+    price: {base: 0.120, low: 0.110, high: 0.135, source: "PLACEHOLDER"}
+    p_disruption: {base: 0.02, low: 0.01, high: 0.04, source: "PLACEHOLDER: includes earthquake risk"}
+    outage_weeks_median: {base: 8, low: 4, high: 16, source: "PLACEHOLDER"}
+    max_share: 0.4
+    shoring: "friend-shoring"
+  EU:
+    name: "European Union"
+    price: {base: 0.125, low: 0.115, high: 0.140, source: "PLACEHOLDER"}
+    p_disruption: {base: 0.01, low: 0.005, high: 0.03, source: "PLACEHOLDER"}
+    outage_weeks_median: {base: 6, low: 3, high: 12, source: "PLACEHOLDER"}
+    max_share: 0.6
+    shoring: "near-shoring / reshoring"
+  US:
+    name: "United States"
+    price: {base: 0.130, low: 0.120, high: 0.145, source: "PLACEHOLDER"}
+    p_disruption: {base: 0.01, low: 0.005, high: 0.03, source: "PLACEHOLDER"}
+    outage_weeks_median: {base: 6, low: 3, high: 12, source: "PLACEHOLDER"}
+    max_share: 0.3
+    shoring: "friend-shoring"
+
+# Shocks that hit several countries in the same year (correlated risk).
+blocs:
+  east_asia_crisis:
+    name: "East Asia security crisis"
+    members: [CN, MY, PH, JP]
+    p_disruption: {base: 0.005, low: 0.002, high: 0.02, source: "PLACEHOLDER"}
+    outage_weeks_median: {base: 26, low: 12, high: 52, source: "PLACEHOLDER"}
+  global_logistics:
+    name: "Global logistics shock (pandemic-type)"
+    members: [CN, MY, PH, JP, EU, US]
+    p_disruption: {base: 0.01, low: 0.005, high: 0.03, source: "PLACEHOLDER"}
+    outage_weeks_median: {base: 6, low: 3, high: 12, source: "PLACEHOLDER"}
+
+# Named portfolios compared on the dashboard (shares must sum to 1).
+portfolios:
+  "All China": {CN: 1.0}
+  "China + EU": {CN: 0.5, EU: 0.5}
+  "Friend-shored mix": {CN: 0.2, MY: 0.2, JP: 0.2, EU: 0.3, US: 0.1}
+
+# Deterministic replay scenarios (fraction of the year each country is cut off).
+replays:
+  nexperia_2025:
+    name: "Nexperia export ban, autumn 2025"
+    description: "China blocks exports from Nexperia's China plant on 4 Oct 2025; exemptions from 9 Nov 2025."
+    outage_weeks: {CN: 6}
+    source: "Government of the Netherlands (2025); Euronews (10 Nov 2025)"
+
+simulation:
+  n_years: 10000
+  seed: 42
+  cvar_alpha: 0.95

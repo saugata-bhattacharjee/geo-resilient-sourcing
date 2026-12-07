@@ -1,0 +1,28 @@
+name: Refresh open data
+
+# Monthly download of Comext, GPR and the price index on GitHub's servers.
+# Starts switched off: run it by hand first (Actions tab > Refresh open data >
+# Run workflow), check the result, then uncomment the schedule.
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: "17 6 5 * *"  # 06:17 UTC on the 5th of each month
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync
+      - run: uv run geosrc ingest all
+      - name: Commit the new snapshot
+        run: |
+          git config user.name "data-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/processed
+          git diff --cached --quiet || git commit -m "Data refresh $(date -u +%Y-%m-%d)"
+          git push

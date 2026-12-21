@@ -76,7 +76,12 @@ st.title("Geo-resilient sourcing for automotive chips")
 st.caption(f"{a0.meta.get('chip_category')} · {a0.meta.get('buyer')}")
 
 n_placeholder, n_total = len(a0.placeholders()), len(a0.params())
-if n_placeholder:
+if not n_placeholder:
+    st.caption(
+        f"All {n_total} model numbers have a source or a stated assumption "
+        "(see Data & Sources). The ranges are tested in the sensitivity analysis."
+    )
+elif n_placeholder:
     st.warning(
         f"Work in progress: {n_placeholder} of {n_total} model numbers are still placeholders, "
         "so the costs below are not results yet. The Data & Sources page shows which.",

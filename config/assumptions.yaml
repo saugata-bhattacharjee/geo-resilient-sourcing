@@ -1,6 +1,6 @@
 # Model assumptions for the sourcing simulation.
 #
-# STATUS: version 0.2 (step 1 of the build plan). Every number now carries a
+# STATUS: version 0.3 (steps 1-3 of the build plan: no placeholders left). Every number now carries a
 # `status` that says where it comes from:
 #   data         computed from a downloaded dataset (see src/geosourcing/derive.py)
 #   literature   taken from a cited study or report
@@ -17,7 +17,7 @@
 #   max_share             capacity or contract limit on the share from one country
 
 meta:
-  version: "0.2.0"
+  version: "0.3.0"
   chip_category: "Automotive discrete semiconductors (HS 8541)"
   buyer: "Illustrative German Tier-1 supplier"
   status: in_progress
@@ -25,23 +25,26 @@ meta:
 buyer:
   demand_units: 10_000_000
   safety_stock_weeks:
-    base: 4
+    base: 3
     low: 2
-    high: 8
+    high: 6
     unit: "weeks of demand"
-    source: "PLACEHOLDER: press reports of weeks of chip stock at carmakers (ACEA, Oct 2025); step 3"
+    status: literature
+    source: "Nexperia crisis, October 2025: ACEA said chip stocks would last only a few weeks; S&P Global Mobility saw most suppliers covered to the end of October; MEMA put US plants 2 to 4 weeks from production impacts. High end: a buffer built after the crisis"
   holding_cost_rate:
     base: 0.25
     low: 0.15
     high: 0.35
     unit: "share of item value per year"
-    source: "PLACEHOLDER: textbook range for annual inventory holding cost; step 3"
+    status: literature
+    source: "Textbook figure of 25% of item value per year; industry benchmarks 12-35% (Emerald, Inventory carrying costs: current availability and uses; NetSuite 20-30%)"
   shortage_cost_per_unit:
-    base: 2.0
-    low: 0.5
-    high: 10.0
+    base: 2.33
+    low: 1.03
+    high: 16.65
     unit: "EUR per missing chip"
-    source: "PLACEHOLDER: net cost per missing chip after spot buying and expediting; step 3 derives it from lost vehicle production in 2021 (Statista / AlixPartners). The most important assumption"
+    status: literature
+    source: "View B (chosen with the team): the Tier-1 loses its own profit and pays the carmaker's lost profit as a line-stop penalty. (supplier 6.17% + carmaker 7.8% EBIT, Bain 2022-24) x USD 27,273 revenue per car not built (AlixPartners 2021) / 1,450 chips per car (SEMI) / 1.13 USD per EUR. Low = view A (supplier profit only); high = view C (whole revenue lost; Siemens 2024: USD 2.3m per idle hour in a large car plant). The most important assumption"
   outage_sigma:
     base: 0.63
     low: 0.45
@@ -53,42 +56,42 @@ buyer:
 countries:
   CN:
     name: "China"
-    price: {base: 0.100, low: 0.090, high: 0.110, unit: "EUR per chip", status: placeholder, source: "PLACEHOLDER: price level (cost index 1.00, the cheapest location). Step 3 sets the level from the average selling price of discrete chips (WSTS via Statista)"}
+    price: {base: 0.123, low: 0.079, high: 0.204, unit: "EUR per chip", status: literature, source: "World price per discrete chip USD 0.078 (2025, Statista Market Insights) x China vs world 0.889 (Statista: Prismark/SIA China ASP, WSTS) x automotive premium 2.0 (1.5-3; Promwad 2025) / 1.13 USD per EUR (ECB 2025). Range: each input at its low or high end. See config/cost_inputs.yaml"}
     p_disruption: {base: 0.11, low: 0.017, high: 0.251, unit: "per year", status: literature, source: "Disruption catalogue 2011-2025 (config/disruptions.yaml): 2 events (shanghai-lockdown-2022, nexperia-2025), weighted 1.25; rate = (weighted + 0.5) / 15 years (Jeffreys); range = 90% interval. The app scales it by the GPR tension ratio"}
     outage_weeks_median: {base: 6.0, low: 4.1, high: 8.6, unit: "weeks (median)", status: literature, source: "Equivalent weeks of full cutoff (stop + ramp x loss) of this region's 2 catalogue events, geometric mean shrunk towards all 8 events (6.8 weeks)"}
     max_share: 1.0
     shoring: "offshore"
   MY:
     name: "Malaysia"
-    price: {base: 0.105, low: 0.100, high: 0.115, unit: "EUR per chip", status: assumption, source: "Cost index 1.05 (1.00-1.15) x China. BCG/SIA (2020) put Taiwan, Korea and Singapore at about 1.05-1.15 x China (US is 30% above them and 37-50% above China); Malaysia, a back-end assembly hub, is set at the low end"}
+    price: {base: 0.129, low: 0.123, high: 0.141, unit: "EUR per chip", status: assumption, source: "China price EUR 0.123 x cost index 1.05 (1.00-1.15) x China. BCG/SIA (2020) put Taiwan, Korea and Singapore at about 1.05-1.15 x China (US is 30% above them and 37-50% above China); Malaysia, a back-end assembly hub, is set at the low end"}
     p_disruption: {base: 0.095, low: 0.012, high: 0.229, unit: "per year", status: literature, source: "Disruption catalogue 2011-2025 (config/disruptions.yaml): 1 events (malaysia-lockdown-2021), weighted 1.00; rate = (weighted + 0.5) / 15 years (Jeffreys); range = 90% interval. The app scales it by the GPR tension ratio"}
     outage_weeks_median: {base: 7.5, low: 4.8, high: 11.7, unit: "weeks (median)", status: literature, source: "Equivalent weeks of full cutoff (stop + ramp x loss) of this region's 1 catalogue events, geometric mean shrunk towards all 8 events (6.8 weeks)"}
     max_share: 0.5
     shoring: "middle-power anchoring"
   PH:
     name: "Philippines"
-    price: {base: 0.105, low: 0.100, high: 0.115, unit: "EUR per chip", status: assumption, source: "Cost index 1.05 (1.00-1.15) x China, as Malaysia (back-end assembly hub). Anchor: BCG/SIA (2020)"}
+    price: {base: 0.129, low: 0.123, high: 0.141, unit: "EUR per chip", status: assumption, source: "China price EUR 0.123 x cost index 1.05 (1.00-1.15) x China, as Malaysia (back-end assembly hub). Anchor: BCG/SIA (2020)"}
     p_disruption: {base: 0.033, low: 0.001, high: 0.12, unit: "per year", status: literature, source: "Disruption catalogue 2011-2025 (config/disruptions.yaml): 0 events (none), weighted 0.00; rate = (weighted + 0.5) / 15 years (Jeffreys); range = 90% interval. The app scales it by the GPR tension ratio"}
     outage_weeks_median: {base: 6.8, low: 3.6, high: 12.9, unit: "weeks (median)", status: literature, source: "Equivalent weeks of full cutoff (stop + ramp x loss) of this region's 0 catalogue events, geometric mean shrunk towards all 8 events (6.8 weeks)"}
     max_share: 0.4
     shoring: "middle-power anchoring"
   JP:
     name: "Japan"
-    price: {base: 0.115, low: 0.105, high: 0.130, unit: "EUR per chip", status: assumption, source: "Cost index 1.15 (1.05-1.30) x China. Japan is not in BCG/SIA (2020); treated as the high-cost end of the East Asian group"}
+    price: {base: 0.141, low: 0.129, high: 0.16, unit: "EUR per chip", status: assumption, source: "China price EUR 0.123 x cost index 1.15 (1.05-1.30) x China. Japan is not in BCG/SIA (2020); treated as the high-cost end of the East Asian group"}
     p_disruption: {base: 0.168, low: 0.045, high: 0.326, unit: "per year", status: literature, source: "Disruption catalogue 2011-2025 (config/disruptions.yaml): 4 events (tohoku-2011, kumamoto-2016, renesas-fire-2021, noto-2024), weighted 2.25; rate = (weighted + 0.5) / 15 years (Jeffreys); range = 90% interval. The app scales it by the GPR tension ratio"}
     outage_weeks_median: {base: 6.7, low: 5.0, high: 8.9, unit: "weeks (median)", status: literature, source: "Equivalent weeks of full cutoff (stop + ramp x loss) of this region's 4 catalogue events, geometric mean shrunk towards all 8 events (6.8 weeks)"}
     max_share: 0.4
     shoring: "friend-shoring"
   EU:
     name: "European Union"
-    price: {base: 0.135, low: 0.115, high: 0.150, unit: "EUR per chip", status: assumption, source: "Cost index 1.35 (1.15-1.50) x China. BCG/SIA (2020) has no EU figure; set between the East Asian group and the US"}
+    price: {base: 0.166, low: 0.141, high: 0.184, unit: "EUR per chip", status: assumption, source: "China price EUR 0.123 x cost index 1.35 (1.15-1.50) x China. BCG/SIA (2020) has no EU figure; set between the East Asian group and the US"}
     p_disruption: {base: 0.033, low: 0.001, high: 0.12, unit: "per year", status: literature, source: "Disruption catalogue 2011-2025 (config/disruptions.yaml): 0 events (none), weighted 0.00; rate = (weighted + 0.5) / 15 years (Jeffreys); range = 90% interval. The app scales it by the GPR tension ratio"}
     outage_weeks_median: {base: 6.8, low: 3.6, high: 12.9, unit: "weeks (median)", status: literature, source: "Equivalent weeks of full cutoff (stop + ramp x loss) of this region's 0 catalogue events, geometric mean shrunk towards all 8 events (6.8 weeks)"}
     max_share: 0.6
     shoring: "near-shoring / reshoring"
   US:
     name: "United States"
-    price: {base: 0.143, low: 0.137, high: 0.150, unit: "EUR per chip", status: literature, source: "Cost index 1.43 (1.37-1.50) x China: a US fab costs 37-50% more than one in China over ten years (BCG and SIA, 2020, Government Incentives and US Competitiveness in Semiconductor Manufacturing)"}
+    price: {base: 0.176, low: 0.168, high: 0.184, unit: "EUR per chip", status: literature, source: "China price EUR 0.123 x cost index 1.43 (1.37-1.50) x China: a US fab costs 37-50% more than one in China over ten years (BCG and SIA, 2020, Government Incentives and US Competitiveness in Semiconductor Manufacturing)"}
     p_disruption: {base: 0.08, low: 0.007, high: 0.206, unit: "per year", status: literature, source: "Disruption catalogue 2011-2025 (config/disruptions.yaml): 1 events (texas-freeze-2021), weighted 0.75; rate = (weighted + 0.5) / 15 years (Jeffreys); range = 90% interval. The app scales it by the GPR tension ratio"}
     outage_weeks_median: {base: 8.1, low: 5.1, high: 12.6, unit: "weeks (median)", status: literature, source: "Equivalent weeks of full cutoff (stop + ramp x loss) of this region's 1 catalogue events, geometric mean shrunk towards all 8 events (6.8 weeks)"}
     max_share: 0.3

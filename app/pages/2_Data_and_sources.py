@@ -21,7 +21,7 @@ from geosourcing.derive import (
     load_model,
     parameter_table,
 )
-from geosourcing.risk import benchmarks
+from geosourcing.risk import benchmarks, costs
 
 st.set_page_config(page_title="Data & Sources · Geo-resilient chip sourcing", layout="wide")
 
@@ -213,7 +213,7 @@ with right:
         st.info("GPR data not found. Run `uv run geosrc ingest gpr`.")
 
 # --- Statista benchmarks ---------------------------------------------------------------
-st.subheader("Benchmarks from Statista (inputs for step 3)")
+st.subheader("Benchmarks from Statista (used for the money numbers below)")
 if STATISTA_FILE.exists():
     facts = pd.read_parquet(STATISTA_FILE)
     prices = benchmarks.price_per_chip(facts)
@@ -263,6 +263,58 @@ else:
         "`uv run geosrc ingest statista`. (The files are licensed and never committed, so the "
         "online version of the app does not show this part.)"
     )
+
+# --- Money numbers ---------------------------------------------------------------------
+st.subheader("How the money numbers are built")
+inp = costs.load_inputs()
+cn = costs.china_price(inp)
+sc = costs.shortage_cost(inp)
+fx = inp["fx"]["usd_per_eur"]["base"]
+pr, sh = inp["price"], inp["shortage"]
+m1, m2 = st.columns(2)
+m1.metric(
+    "Price of one car-grade discrete chip from China",
+    f"€{cn.base:.3f}",
+    help=f"Range €{cn.low:.3f} – €{cn.high:.3f}",
+)
+m2.metric(
+    "Cost of one missing chip (view B)",
+    f"€{sc.base:.2f}",
+    help=f"Range €{sc.low:.2f} (view A) – €{sc.high:.2f} (view C)",
+)
+left, right = st.columns(2)
+with left:
+    st.markdown(
+        f"""
+**Price per chip**
+
+| Input | Value | Source |
+|---|---|---|
+| World price per discrete chip, 2025 | ${pr["world_asp_usd"]["base"]:.3f} | Statista Market Insights |
+| × China vs world | {pr["china_vs_world"]["base"]:.3f} | Statista (Prismark/SIA, WSTS) |
+| × automotive premium | {pr["automotive_premium"]["base"]:.1f} | Promwad (2025), lower end |
+| ÷ USD per EUR | {fx:.4f} | ECB, average 2025 |
+| **= China price** | **€{cn.base:.3f}** | other countries × cost index |
+"""
+    )
+with right:
+    rows = "".join(
+        f"| {v}{' (base)' if v == sh['view'] else ''} | {sh['views'][v].split(':')[0]} | "
+        f"${costs.loss_per_car_usd(inp, v):,.0f} | €{costs.loss_per_car_usd(inp, v) / sh['chips_per_car']['base'] / fx:.2f} |\n"
+        for v in "ABC"
+    )
+    st.markdown(
+        "**Cost of a missing chip** = loss per car not built ÷ "
+        f"{sh['chips_per_car']['base']:,} chips per car ÷ {fx:.2f}\n\n"
+        "| View | Whose loss | Loss per car | Per chip |\n|---|---|---|---|\n" + rows
+    )
+st.caption(
+    f"Revenue per car not built: ${sh['revenue_per_lost_car_usd']['base']:,} (AlixPartners, 2021). "
+    f"EBIT margins 2022–2024: carmakers {sh['oem_ebit_margin']['base']:.1%}, suppliers "
+    f"{sh['supplier_ebit_margin']['base']:.2%} (Bain). Chips per car: about 1,400–1,500 (SEMI); "
+    "counting all chips, not only discrete ones, is cautious. All inputs and sources: "
+    "config/cost_inputs.yaml."
+)
 
 # --- Parameter register -------------------------------------------------------------
 st.subheader("Parameter register")
@@ -316,6 +368,12 @@ st.markdown(
   WSTS discrete revenue (ID 266992); Prismark/SIA China ASP (684357) and shipments (668696);
   AlixPartners 2021 shortage loss (1280639); MotorTrend vehicles removed (1288308);
   Credit Suisse chip value per car (753926); Infineon content by vehicle type (653017).
+- Marani, M., Katul, G. G., Pan, W. K. and Parolari, A. J. (2021). Intensity and frequency of
+  extreme novel epidemics. *PNAS*, 118(35), e2105482118. Pandemic-type shock.
+- EM-DAT, CRED / UCLouvain, Brussels (2026). The international disaster database, public table.
+- Siemens (2024). *The True Cost of Downtime 2024.* Cost of an idle car plant.
+- ACEA (16 Oct 2025). Press release on Nexperia chip stocks; S&P Global Mobility (23 Oct 2025).
+- Disruption catalogue sources: config/disruptions.yaml (company press releases and news).
 - Rockafellar, R. T. and Uryasev, S. (2000). Optimization of conditional value-at-risk.
   *Journal of Risk*, 2(3), 21–41. CVaR optimisation.
 - US Bureau of Labor Statistics. Producer Price Index by Industry: Semiconductor and Related

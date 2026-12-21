@@ -1,0 +1,68 @@
+# Cost inputs: where the model's money numbers come from (step 3 of the build plan).
+#
+# src/geosourcing/risk/costs.py turns these inputs into the price per chip, the
+# cost of a missing chip, the safety stock and the holding cost in
+# assumptions.yaml. A test checks that the two files agree.
+#
+# Statista figures are quoted here as numbers with their source (quoting a figure
+# with its source is fine); the Statista files themselves stay on this computer.
+# Each input has base, low and high: low and high feed the sensitivity analysis.
+
+fx:
+  usd_per_eur: {base: 1.1300, source: "ECB euro reference rate, annual average 2025 (via Bank of Finland, Average annual exchange rates 2025)"}
+
+price:
+  world_asp_usd:
+    base: 0.0780
+    low: 0.0741
+    high: 0.0780
+    source: "Average price of one discrete chip worldwide, 2025: Statista Market Insights revenue / volume (base); WSTS revenue (Statista ID 266992) / Market Insights volume (low)"
+  china_vs_world:
+    base: 0.889
+    low: 0.800
+    high: 0.984
+    source: "China's average discrete-chip price / world average, mean of 2011, 2013-2015 (Statista ID 684357 China ASP; WSTS revenue / Prismark shipments, IDs 266992 and 668696); low and high are the extreme years"
+  automotive_premium:
+    base: 2.0
+    low: 1.5
+    high: 3.0
+    source: "Automotive-qualified parts cost about 2 to 4 times the price of similar industrial parts (Promwad, 2025, on microcontrollers); for discrete chips we take the lower end, 1.5-3"
+  cost_index:  # price of a country's chip = China price x index (China = 1.00)
+    CN: {base: 1.00, low: 1.00, high: 1.00}
+    MY: {base: 1.05, low: 1.00, high: 1.15}
+    PH: {base: 1.05, low: 1.00, high: 1.15}
+    JP: {base: 1.15, low: 1.05, high: 1.30}
+    EU: {base: 1.35, low: 1.15, high: 1.50}
+    US: {base: 1.43, low: 1.37, high: 1.50}
+
+shortage:
+  revenue_per_lost_car_usd:
+    base: 27273
+    source: "AlixPartners (Sept 2021 forecast, via Statista ID 1280639): USD 210bn of revenue lost for 7.7m vehicles not built in 2021"
+  oem_ebit_margin:
+    base: 0.078
+    source: "Average EBIT margin of carmakers 2022-2024: 8.2%, 8.4%, 6.8% (Bain and S&P Capital IQ, via Statista ID 1482348)"
+  supplier_ebit_margin:
+    base: 0.0617
+    source: "Average EBIT margin of automotive suppliers 2022-2024: 5.8%, 6.2%, 6.5% (Bain and S&P Capital IQ, via Statista ID 1482348); Roland Berger and Lazard give 4.6-5.3% (Statista ID 1032448)"
+  chips_per_car:
+    base: 1450
+    source: "An average modern car holds about 1,400 to 1,500 semiconductors (SEMI, industry estimates). Counting all chips is cautious: per discrete chip the cost would be higher"
+  view: B
+  views:
+    A: "Tier-1's own lost profit only: supplier EBIT margin x revenue per car"
+    B: "Tier-1's own lost profit plus the carmaker's lost profit charged back as a line-stop penalty: (supplier + carmaker EBIT margin) x revenue per car"
+    C: "Full lost output: the whole revenue of a car not built; Siemens (2024) puts an idle hour in a large car plant at USD 2.3m"
+  view_note: "Chosen with the team: view B is the base case, A the low and C the high end of the range."
+
+stock:
+  safety_stock_weeks:
+    base: 3
+    low: 2
+    high: 6
+    source: "Nexperia crisis, October 2025: ACEA said chip stocks would last only a few weeks; S&P Global Mobility saw most suppliers covered to the end of October; MEMA put US plants 2 to 4 weeks from production impacts. High end: a buffer built after the crisis"
+  holding_cost_rate:
+    base: 0.25
+    low: 0.15
+    high: 0.35
+    source: "Textbook figure of 25% of item value per year; industry benchmarks 12-35% (Emerald, Inventory carrying costs: current availability and uses; NetSuite 20-30%)"

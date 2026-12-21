@@ -1,0 +1,198 @@
+# Disruption catalogue: automotive chip supply disruptions, 2011-2025.
+#
+# Step 2 of the build plan. Each event cut the supply of chips used in cars from
+# one of the model's regions, and each has at least one source. The model's yearly
+# cutoff chance and outage length per region are estimated from this list in
+# src/geosourcing/risk/disruptions.py; the numbers in assumptions.yaml must match
+# (a test checks this).
+#
+# Fields
+#   region      model region whose supply was cut (CN, MY, PH, JP, EU, US)
+#   cause       natural | industrial | pandemic | geopolitical
+#   scope       country  = the whole country's output was limited (lockdown, ban)
+#               region   = several plants in one area (earthquake zone, power grid)
+#               company  = one company or plant
+#               The scope sets how likely it is that OUR supplier was hit (weights
+#               below): a model "cutoff" stops all supply from the region.
+#   stop_weeks  weeks with no output, from the start to the restart of production
+#   ramp_weeks  weeks from the restart until output was back to normal
+#   ramp_loss   share of normal output missing on average during the ramp (0.5 =
+#               a straight-line ramp)
+#   equivalent weeks of full cutoff = stop_weeks + ramp_weeks x ramp_loss
+#   emdat       EM-DAT disaster number, where the event is in EM-DAT
+
+meta:
+  window: [2011, 2025]          # 15 full years
+  scope_weights: {country: 1.0, region: 0.75, company: 0.5}
+  scope_weights_note: >-
+    Our assumption: a region-wide event hits our supplier in that region with a
+    75% chance, a single-company event with 50% (concentrated automotive supply).
+    Tested in the sensitivity analysis (company weight 0.25 to 1.0).
+  prior: "Jeffreys (rate = (weighted events + 0.5) / years)"
+
+events:
+  - id: tohoku-2011
+    name: "Tohoku earthquake and tsunami"
+    region: JP
+    start: 2011-03-11
+    cause: natural
+    scope: region
+    chips: "Renesas Naka (automotive microcontrollers, about 40% of the world market), plus Fujitsu, Toshiba, Freescale Sendai"
+    stop_weeks: 11.7     # 11 March to 1 June 2011 (200-mm line back in mass production)
+    ramp_weeks: 17.0     # 1 June to end of September 2011 (shipments back to pre-quake level)
+    ramp_loss: 0.5
+    emdat: 2011-0082-JPN
+    sources:
+      - title: "Renesas (10 June 2011). UPDATE 3: Resumption of wafer lines production at Naka factory; shipments back to pre-earthquake level by end of September"
+        url: https://www.renesas.com/en/about/newsroom/update-3-renesas-electronics-announces-resumption-wafer-lines-production-naka-factory-moves-schedule-0
+      - title: "IEEE Spectrum (22 Aug 2011). How Japanese chipmaker Renesas recovered from the earthquake"
+        url: https://spectrum.ieee.org/how-japanese-chipmaker-renesas-recovered-from-the-earthquake
+
+  - id: kumamoto-2016
+    name: "Kumamoto earthquakes"
+    region: JP
+    start: 2016-04-14
+    cause: natural
+    scope: company
+    chips: "Renesas Kawashiri fab (automotive microcontrollers); Toyota assembly stopped"
+    stop_weeks: 1.1      # 14 April to 22 April 2016 (partial restart)
+    ramp_weeks: 4.3      # to 22 May 2016 (full wafer-input capacity)
+    ramp_loss: 0.5
+    emdat: 2016-0121-JPN
+    sources:
+      - title: "Renesas (2016). UPDATE 7: Impact of the 2016 Kumamoto earthquake; partial production from 22 April"
+        url: https://renesas.com/us/en/about/newsroom/update-7-impact-2016-kumamoto-earthquake-renesas-electronics-operations
+      - title: "Automotive World (2016). Renesas targets full pre-earthquake capacity on 22 May"
+        url: https://www.automotiveworld.com/?p=255517
+
+  - id: texas-freeze-2021
+    name: "Texas winter storm and power cut"
+    region: US
+    start: 2021-02-15
+    cause: natural
+    scope: region
+    chips: "NXP Oak Hill and ATMC fabs, Infineon Austin, Samsung Austin (automotive chips)"
+    stop_weeks: 4.0      # 15 February to mid-March 2021 (NXP restart 11 March, Infineon ramping by 19 March)
+    ramp_weeks: 11.0     # to June 2021 (Infineon: pre-shutdown output in June)
+    ramp_loss: 0.5
+    emdat: 2021-0096-USA
+    sources:
+      - title: "NXP Semiconductors (11 March 2021). Form 8-K: NXP resumes operations at Austin, Texas facilities"
+        url: https://www.sec.gov/Archives/edgar/data/1413447/000141344721000021/nxpaustinproductionupdate2.htm
+      - title: "Infineon (19 March 2021). Infineon re-ramps production in Austin; pre-shutdown output level expected in June 2021"
+        url: https://infineon.com/cms/en/about-infineon/press/press-releases/2021/INFXX202103-054.html
+
+  - id: renesas-fire-2021
+    name: "Renesas Naka N3 fab fire"
+    region: JP
+    start: 2021-03-19
+    cause: industrial
+    scope: company
+    chips: "300-mm line, about two thirds automotive (microcontrollers)"
+    stop_weeks: 4.1      # 19 March to 17 April 2021 (production restarted)
+    ramp_weeks: 11.3     # to early July 2021 (shipments back to pre-fire level; about 100 days plus 1-10 days)
+    ramp_loss: 0.5
+    emdat: null          # not in EM-DAT: a plant fire is too small for the disaster database
+    sources:
+      - title: "Renesas (19 April 2021). UPDATE 6: Naka factory fire; production restarted on 17 April"
+        url: https://www.renesas.com/us/en/about/press-room/update-6-notice-regarding-semiconductor-manufacturing-factory-naka-factory-fire
+      - title: "Renesas (24 June 2021). UPDATE 10: Production back to 100% of the pre-fire level"
+        url: https://www.renesas.com/en/about/press-room/update-10-notice-regarding-semiconductor-manufacturing-factory-naka-factory-fire-production-capacity
+      - title: "Japan Times (19 April 2021). Renesas aims to resume full-capacity shipments by early July"
+        url: https://japantimes.co.jp/news/2021/04/19/business/corporate-business/renesas-plant-resumption
+
+  - id: malaysia-lockdown-2021
+    name: "Malaysia COVID-19 lockdown (third wave)"
+    region: MY
+    start: 2021-06-01
+    cause: pandemic
+    scope: country
+    chips: "Back-end assembly and test of Infineon, STMicroelectronics, NXP; Malaysia about 13% of automotive chip supply (IHS)"
+    stop_weeks: 3.0      # STMicro Muar closed 11 days in June, closed again until 21 August
+    ramp_weeks: 13.0     # June to September 2021 with plants at reduced workforce (60% allowed)
+    ramp_loss: 0.4
+    emdat: null          # a country lockdown, not a disaster record
+    sources:
+      - title: "Fortune / Bloomberg (24 Aug 2021). Malaysia COVID surge worsens car chip shortage; STMicro Muar resumed after 11 days"
+        url: https://fortune.com/2021/08/24/malaysia-covid-surge-car-chip-shortage
+      - title: "Global Times (18 Aug 2021). Bosch China: Muar plant ordered to stay closed until 21 August"
+        url: https://globaltimes.cn/page/202108/1231863.shtml
+      - title: "Euronews (17 Sep 2021). IHS: Malaysia responsible for 13% of global automotive chip supply"
+        url: https://www.euronews.com/next/2021/09/17/autos-chips
+
+  - id: shanghai-lockdown-2022
+    name: "Shanghai COVID-19 lockdown"
+    region: CN
+    start: 2022-04-01
+    cause: pandemic
+    scope: region
+    chips: "Chip plants and logistics in Shanghai and nearby (SMIC kept a closed loop; Microchip: product not shipped from Shanghai)"
+    stop_weeks: 0.0      # most fabs kept running in a closed loop
+    ramp_weeks: 9.0      # citywide lockdown 1 April to 1 June 2022: output and shipping reduced
+    ramp_loss: 0.5
+    emdat: null
+    sources:
+      - title: "Plante Moran (May 2022). Shanghai's COVID-19 lockdown and its impact on the supply chain (citywide lockdown since 1 April)"
+        url: https://www.plantemoran.com/explore-our-thinking/insight/2022/05/shanghais-covid-19-lockdown-and-its-impact-on-the-supply-chain
+      - title: "Fortune (14 May 2022). China's Shanghai lockdown and the semiconductor shortage"
+        url: https://fortune.com/2022/05/14/china-covid-lockdown-shanghai-supply-chain-inflation-semiconductor-shortage/
+
+  - id: noto-2024
+    name: "Noto Peninsula earthquake"
+    region: JP
+    start: 2024-01-01
+    cause: natural
+    scope: company
+    chips: "Kaga Toshiba Electronics (main front-end plant for power semiconductors, i.e. discrete chips); Sanken Electric"
+    stop_weeks: 1.1      # 1 January to 9 January 2024 (partial restart)
+    ramp_weeks: 3.9      # to early February 2024 (near pre-disaster capacity)
+    ramp_loss: 0.5
+    emdat: 2024-0001-JPN
+    sources:
+      - title: "Toshiba Electronic Devices & Storage (26 Jan 2024, final update 4 March). Status after the earthquakes in Ishikawa"
+        url: https://toshiba.semicon-storage.com/ap-en/company/news/news-topics/2024/01/corporate-20240126-1.html
+      - title: "DigiTimes (4 Jan 2024). Kaga Toshiba halts power semiconductor production"
+        url: https://apps.digitimes.com/news/a20240104PD205.html
+
+  - id: nexperia-2025
+    name: "Nexperia: China's export ban on Nexperia China"
+    region: CN
+    start: 2025-10-04
+    cause: geopolitical
+    scope: company
+    chips: "Nexperia discrete chips (diodes, transistors, MOSFETs); about 70% of output assembled in Dongguan"
+    stop_weeks: 4.9      # 4 October to about 7 November 2025 (first shipments under exemptions)
+    ramp_weeks: 4.0      # case-by-case exemptions through November 2025
+    ramp_loss: 0.5
+    emdat: null
+    sources:
+      - title: "South China Morning Post / Yahoo (2025). A timeline of the Sino-Dutch row over Nexperia"
+        url: https://finance.yahoo.com/news/timeline-sino-dutch-row-over-093000431.html
+      - title: "Caixin (7 Nov 2025). Nexperia China chip supplies to soon resume"
+        url: https://www.caixinglobal.com/2025-11-07/nexperia-china-chip-supplies-to-soon-resume-dutch-official-says-102380209.html
+      - title: "Reuters via AOL (Nov 2025). Some Nexperia chip shipments resume"
+        url: https://www.aol.com/articles/spun-off-auto-supplier-aumovios-090111832.html
+
+# Checked but not counted, with the reason. Listing them shows that the
+# catalogue is not just the events that suit the argument.
+excluded:
+  - id: taal-2020
+    name: "Taal volcano eruption, Philippines (January 2020)"
+    reason: "No chip plant stoppage: the Philippine trade ministry reported business as usual two days after the eruption."
+    sources:
+      - title: "DTI Philippines (27 Jan 2020). Business continuity after the Taal eruption"
+        url: https://dti.gov.ph/archives/news-archives/in-light-of-taal-volcano-eruption-boi-gathers-industry-stakeholders-discusses-business-continuity-plans-issues-and-concerns-on-utilities-logistics-employee-safety
+  - id: akm-fire-2020
+    name: "Asahi Kasei Microdevices Nobeoka fab fire, Japan (October 2020)"
+    reason: "Plant made mainly audio converter chips and oscillator ICs, not automotive power or discrete chips."
+    sources:
+      - title: "Evertiq (2020). AKM is looking to solve supply issues following the fire"
+        url: https://evertiq.com/design/49519
+  - id: covid-2020
+    name: "COVID-19 pandemic, first wave (2020)"
+    reason: "Counted once as the shared 'global logistics shock', not again as a country event."
+    sources: []
+  - id: thailand-floods-2011
+    name: "Thailand floods (2011)"
+    reason: "Thailand is not one of the model's supplier regions (context for the East Asia shock)."
+    sources: []

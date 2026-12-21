@@ -6,6 +6,7 @@ geosrc ingest comext        German chip imports (annual; --monthly for monthly)
 geosrc ingest gpr [--file]  Geopolitical Risk index (or a file you downloaded)
 geosrc ingest ppi           US semiconductor producer prices
 geosrc ingest statista      read the Statista XLSX files saved in data/raw/statista/
+geosrc ingest emdat         read the EM-DAT XLSX file saved in data/raw/emdat/
 geosrc check                status of every model number and what the data adds
 """
 
@@ -43,7 +44,7 @@ def _demo(args) -> None:
 def _ingest(args) -> None:
     import warnings
 
-    from geosourcing.ingest import comext, gpr, ppi, statista
+    from geosourcing.ingest import comext, emdat, gpr, ppi, statista
     from geosourcing.ingest.store import refresh_catalogue
 
     warnings.filterwarnings("ignore", message="Workbook contains no default style")
@@ -52,6 +53,7 @@ def _ingest(args) -> None:
         "gpr": lambda: gpr.run(args.file),
         "ppi": ppi.run,
         "statista": statista.run,  # reads saved files; not part of "all" (nothing to download)
+        "emdat": emdat.run,  # same: saved by hand after registration
     }
     names = ["comext", "gpr", "ppi"] if args.source == "all" else [args.source]
     failed = []
@@ -94,7 +96,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("demo").set_defaults(func=_demo)
     sub.add_parser("check").set_defaults(func=_check)
     ing = sub.add_parser("ingest")
-    ing.add_argument("source", choices=["all", "comext", "gpr", "ppi", "statista"])
+    ing.add_argument("source", choices=["all", "comext", "gpr", "ppi", "statista", "emdat"])
     ing.add_argument("--monthly", action="store_true", help="Comext monthly instead of annual")
     ing.add_argument("--file", help="GPR Excel file downloaded by hand")
     ing.set_defaults(func=_ingest)

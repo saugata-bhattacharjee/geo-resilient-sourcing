@@ -23,3 +23,8 @@ data/raw/**
 .DS_Store
 .vscode/
 .idea/
+
+# Statista content is licensed (SRH): never commit the files or tables made from them.
+data/processed/statista_*
+# EM-DAT (CRED/UCLouvain) is free for non-commercial use only: keep its tables local too.
+data/processed/emdat_*

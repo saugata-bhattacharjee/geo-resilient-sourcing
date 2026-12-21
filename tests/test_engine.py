@@ -49,3 +49,29 @@ def test_summary_has_one_row_per_portfolio(assumptions, inputs, outages):
     df = summarise(inputs, outages, assumptions.portfolios)
     assert list(df["portfolio"]) == list(assumptions.portfolios)
     assert (df["cvar"] >= df["expected_cost"]).all()
+
+
+def test_explain_helpers_match_the_engine():
+    """The teaching page must show the real model: same costs, same CVaR."""
+    from geosourcing.config import load_assumptions
+    from geosourcing.model import build_inputs
+    from geosourcing.scenarios import sample_outages
+    from geosourcing.simulate import cvar, portfolio_costs
+    from geosourcing.simulate.explain import (
+        describe_year,
+        find_story_seed,
+        tail_summary,
+        year_breakdown,
+    )
+
+    a = load_assumptions()
+    m = build_inputs(a)
+    seed = find_story_seed(m, 2_000, candidates=range(1, 200))
+    F = sample_outages(m, 2_000, seed)
+    w = m.weights(a.portfolios["All China"])
+    c = portfolio_costs(m, F, w)[:, 0]
+    assert np.allclose(year_breakdown(m, F, w).total_cost, c)
+    s = tail_summary(c, 0.95)
+    assert s["n_tail"] == 100
+    assert s["tail_average"] == pytest.approx(float(cvar(c, 0.95)), rel=1e-9)
+    assert any(describe_year(F[i], m) for i in range(20))  # the story years have an event

@@ -148,7 +148,10 @@ with right:
     st.subheader(f"Largest partners in {year}")
     top = by_partner[by_partner["year"] == year].nlargest(12, "share").iloc[::-1]
     eurostat_names = (
-        trade.drop_duplicates("partner").set_index("partner")["partner_label"].str.split(" \\(").str[0]
+        trade.drop_duplicates("partner")
+        .set_index("partner")["partner_label"]
+        .str.split(" \\(")
+        .str[0]
         if "partner_label" in trade.columns
         else pd.Series(dtype=str)
     )

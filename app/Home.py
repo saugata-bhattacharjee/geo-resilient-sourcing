@@ -10,7 +10,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
-from geosourcing.config import load_assumptions
+from geosourcing.derive import load_model
 from geosourcing.model import build_inputs
 from geosourcing.optimise import efficient_frontier
 from geosourcing.scenarios import replay_matrix, sample_outages
@@ -19,7 +19,7 @@ from geosourcing.simulate import portfolio_costs, summarise
 st.set_page_config(page_title="Geo-resilient chip sourcing", layout="wide")
 
 INK, MUTED, ACCENT = "#14212E", "#5B6670", "#B04A08"
-SERIES = ["#14212E", "#B04A08", "#7A8694", "#4F7A6B"]  # portfolios: ink, accent, grey, slate green
+SERIES = ["#B04A08", "#14212E", "#7A8694", "#4F7A6B"]  # Germany actual first, in the accent
 
 
 def fmt_eur(x: float) -> str:
@@ -27,8 +27,10 @@ def fmt_eur(x: float) -> str:
 
 
 @st.cache_data(show_spinner=False)
-def run_model(n_years: int, seed: int, stock_weeks: float, shortage_cost: float, alpha: float):
-    a = load_assumptions()
+def run_model(
+    n_years: int, seed: int, stock_weeks: float, shortage_cost: float, alpha: float, use_gpr: bool
+):
+    a, _ = load_model(use_gpr)
     m = build_inputs(a).with_values(stock_weeks=stock_weeks, shortage_cost=shortage_cost)
     F = sample_outages(m, n_years, seed)
     summary = summarise(m, F, a.portfolios, alpha)
@@ -40,7 +42,7 @@ def run_model(n_years: int, seed: int, stock_weeks: float, shortage_cost: float,
     return a, m, summary, costs, frontier, replay_costs
 
 
-a0 = load_assumptions()
+a0, _ = load_model()
 buyer = a0.buyer
 
 with st.sidebar:
@@ -62,22 +64,28 @@ with st.sidebar:
     )
     alpha = st.select_slider("Bad-case tail (CVaR level)", [0.90, 0.95, 0.99], value=0.95)
     n_years = st.select_slider("Simulated years", [2_000, 5_000, 10_000], value=5_000)
+    use_gpr = st.toggle(
+        "Adjust for current geopolitical tension (GPR)",
+        value=a0.gpr_link.enabled,
+        help="Scales each country's yearly cutoff chance by its recent GPR index "
+        "against its own 10-year average. See the Data & Sources page.",
+    )
     st.caption(f"Assumption file version {a0.meta.get('version')}")
 
 st.title("Geo-resilient sourcing for automotive chips")
 st.caption(f"{a0.meta.get('chip_category')} · {a0.meta.get('buyer')}")
 
-n_placeholder = len(a0.placeholders())
+n_placeholder, n_total = len(a0.placeholders()), len(a0.params())
 if n_placeholder:
     st.warning(
-        f"Demo assumptions: {n_placeholder} values are still placeholders. "
-        "The numbers show how the model works. They are not results.",
+        f"Work in progress: {n_placeholder} of {n_total} model numbers are still placeholders, "
+        "so the costs below are not results yet. The Data & Sources page shows which.",
         icon="⚠️",
     )
 
 with st.spinner("Simulating years and solving the optimiser…"):
     a, m, summary, costs, frontier, replay_costs = run_model(
-        n_years, a0.simulation.seed, stock_weeks, shortage_cost, alpha
+        n_years, a0.simulation.seed, stock_weeks, shortage_cost, alpha, use_gpr
     )
 
 tail_pct = int(round((1 - alpha) * 100))
@@ -210,20 +218,4 @@ with right2:
     st.plotly_chart(fig4, width="stretch")
     st.caption(f"{replay.description} Source: {replay.source}.")
 
-with st.expander("Assumptions used (with sources)"):
-    rows = []
-    for c in a.countries.values():
-        rows.append(
-            {
-                "country": c.name,
-                "price €": c.price.base,
-                "cutoff chance / year": c.p_disruption.base,
-                "median outage (weeks)": c.outage_weeks_median.base,
-                "max share": c.max_share,
-                "source": c.p_disruption.source,
-            }
-        )
-    st.dataframe(pd.DataFrame(rows), hide_index=True, width="stretch")
-    st.caption(
-        "Edit config/assumptions.yaml to change these. Run `uv run geosrc check` to list open sources."
-    )
+st.page_link("pages/2_Data_and_sources.py", label="Every number, its source and its status →")

@@ -8,17 +8,35 @@ from __future__ import annotations
 
 from datetime import datetime
 from enum import StrEnum
+from typing import Literal
 
 from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
 
+Status = Literal["data", "literature", "assumption", "placeholder"]
+STATUS_LABELS: dict[str, str] = {
+    "data": "From data",
+    "literature": "From literature",
+    "assumption": "Our assumption",
+    "placeholder": "Placeholder",
+}
+
 
 class Param(BaseModel):
-    """One assumption with its sensitivity range and its source."""
+    """One assumption with its sensitivity range, its source and its status.
+
+    status says where the number comes from:
+      data         computed from a downloaded dataset (Comext, GPR, ...)
+      literature   taken from a cited study or report
+      assumption   our own judgement, stated and tested in the sensitivity analysis
+      placeholder  not yet sourced; must be replaced before the code freeze
+    """
 
     base: float
     low: float | None = None
     high: float | None = None
     source: str = "PLACEHOLDER"
+    status: Status = "placeholder"
+    unit: str = ""
 
     @model_validator(mode="after")
     def _range_contains_base(self) -> Param:
@@ -28,9 +46,20 @@ class Param(BaseModel):
             raise ValueError(f"base {self.base} must lie within [{lo}, {hi}]")
         return self
 
+    @model_validator(mode="after")
+    def _placeholder_source_means_placeholder(self) -> Param:
+        if self.source.upper().startswith("PLACEHOLDER"):
+            self.status = "placeholder"
+        return self
+
     @property
     def is_placeholder(self) -> bool:
-        return self.source.upper().startswith("PLACEHOLDER")
+        return self.status == "placeholder"
+
+
+BUYER_PARAMS = ("safety_stock_weeks", "holding_cost_rate", "shortage_cost_per_unit", "outage_sigma")
+COUNTRY_PARAMS = ("price", "p_disruption", "outage_weeks_median")
+BLOC_PARAMS = ("p_disruption", "outage_weeks_median")
 
 
 class Buyer(BaseModel):
@@ -78,6 +107,17 @@ class SimulationSettings(BaseModel):
     cvar_alpha: float = Field(default=0.95, gt=0, lt=1)
 
 
+class GprLink(BaseModel):
+    """How the Geopolitical Risk index scales the yearly cutoff probabilities."""
+
+    enabled: bool = True
+    beta: float = Field(default=1.0, ge=0)
+    floor: float = Field(default=0.5, gt=0, le=1)
+    cap: float = Field(default=3.0, ge=1)
+    recent_months: int = Field(default=12, ge=1)
+    baseline_years: int = Field(default=10, ge=1)
+
+
 class Assumptions(BaseModel):
     meta: dict
     buyer: Buyer
@@ -86,6 +126,7 @@ class Assumptions(BaseModel):
     portfolios: dict[str, dict[str, float]] = {}
     replays: dict[str, Replay] = {}
     simulation: SimulationSettings = SimulationSettings()
+    gpr_link: GprLink = GprLink()
 
     @model_validator(mode="after")
     def _references_exist(self) -> Assumptions:
@@ -110,21 +151,22 @@ class Assumptions(BaseModel):
     def codes(self) -> list[str]:
         return list(self.countries)
 
-    def placeholders(self) -> list[str]:
-        """Paths of every assumption still marked PLACEHOLDER."""
-        out = []
-        for field in ("safety_stock_weeks", "holding_cost_rate", "shortage_cost_per_unit"):
-            if getattr(self.buyer, field).is_placeholder:
-                out.append(f"buyer.{field}")
+    def params(self) -> dict[str, Param]:
+        """Every Param in the file, keyed by its path (e.g. countries.CN.price)."""
+        out: dict[str, Param] = {}
+        for field in BUYER_PARAMS:
+            out[f"buyer.{field}"] = getattr(self.buyer, field)
         for code, c in self.countries.items():
-            for field in ("price", "p_disruption", "outage_weeks_median"):
-                if getattr(c, field).is_placeholder:
-                    out.append(f"countries.{code}.{field}")
+            for field in COUNTRY_PARAMS:
+                out[f"countries.{code}.{field}"] = getattr(c, field)
         for key, b in self.blocs.items():
-            for field in ("p_disruption", "outage_weeks_median"):
-                if getattr(b, field).is_placeholder:
-                    out.append(f"blocs.{key}.{field}")
+            for field in BLOC_PARAMS:
+                out[f"blocs.{key}.{field}"] = getattr(b, field)
         return out
+
+    def placeholders(self) -> list[str]:
+        """Paths of every assumption still marked as a placeholder."""
+        return [path for path, p in self.params().items() if p.is_placeholder]
 
 
 # ---------------------------------------------------------------------------

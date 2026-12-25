@@ -132,9 +132,9 @@ portfolios:
 replays:
   nexperia_2025:
     name: "Nexperia export ban, autumn 2025"
-    description: "China blocks exports from Nexperia's China plant on 4 Oct 2025; exemptions from 9 Nov 2025."
-    outage_weeks: {CN: 6}
-    source: "Government of the Netherlands (2025); Euronews (10 Nov 2025)"
+    description: "China blocks exports from Nexperia's China plant on 4 Oct 2025; exemptions from 9 Nov 2025. 6.9 weeks without chips: 5.4 weeks of stop plus a slow restart (event nexperia-2025 in config/disruptions.yaml)."
+    outage_weeks: {CN: 6.9}
+    source: "Government of the Netherlands (2025); Euronews (10 Nov 2025); our catalogue"
 
 simulation:
   n_years: 10000

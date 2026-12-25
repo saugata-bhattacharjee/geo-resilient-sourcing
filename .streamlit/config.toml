@@ -4,7 +4,13 @@ primaryColor = "#B04A08"
 backgroundColor = "#F7F5F0"
 secondaryBackgroundColor = "#ECE8DF"
 textColor = "#14212E"
+linkColor = "#B04A08"
+borderColor = "#E5E1D8"
+baseRadius = "0.6rem"
 font = "sans serif"
+
+[theme.sidebar]
+backgroundColor = "#EFEBE3"
 
 [server]
 headless = true

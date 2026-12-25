@@ -110,6 +110,6 @@ def build_inputs(a: Assumptions, levels: dict[str, Level] | None = None) -> Mode
         stock_weeks=value(a.buyer.safety_stock_weeks, lv("buyer.safety_stock_weeks")),
         holding_rate=value(a.buyer.holding_cost_rate, lv("buyer.holding_cost_rate")),
         shortage_cost=value(a.buyer.shortage_cost_per_unit, lv("buyer.shortage_cost_per_unit")),
-        sigma=value(a.buyer.outage_sigma),
+        sigma=value(a.buyer.outage_sigma, lv("buyer.outage_sigma")),
         blocs=blocs,
     )

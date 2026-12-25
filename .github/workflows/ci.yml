@@ -8,14 +8,17 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v5
-      - name: Install
-        run: uv sync
-      - name: Lint
-        run: uv run ruff check .
-      - name: Test
+      - name: Install (exact versions from uv.lock)
+        run: uv sync --frozen
+      - name: Style check
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Tests, including every dashboard page without the licensed data
         run: uv run pytest
-      - name: Demo run
+      - name: Model run
         run: uv run geosrc demo

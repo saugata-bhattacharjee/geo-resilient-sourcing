@@ -15,6 +15,7 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from geosourcing import app_ui as ui
 from geosourcing.derive import load_model
 from geosourcing.model import build_inputs
 from geosourcing.scenarios import sample_outages
@@ -27,7 +28,8 @@ from geosourcing.simulate.explain import (
     year_breakdown,
 )
 
-st.set_page_config(page_title="Method · Geo-resilient chip sourcing", layout="wide")
+st.set_page_config(page_title="How the model works", layout="wide")
+ui.style()
 
 INK, MUTED, ACCENT, GRID, NORMAL = "#14212E", "#5B6670", "#B04A08", "#E5E1D8", "#B8BEC6"
 SECOND = "#2F6DB5"
@@ -89,10 +91,17 @@ w_a, w_b = m.weights(a.portfolios[name_a]), m.weights(a.portfolios[name_b])
 costs = portfolio_costs(m, F, np.vstack([w_a, w_b]))
 tail_pct = round((1 - alpha) * 100)
 
-st.title("Method: how the model works, in four steps")
-st.caption(
-    "Uses the base assumptions without the GPR adjustment. Many numbers are still placeholders, "
-    "so this page shows the method, not results."
+ui.hero(
+    "Behind the numbers · How the model works",
+    "How does the model decide what a mix costs?",
+    "It plays out thousands of possible years. In each, some countries are cut off for some weeks; "
+    "the model prices that year for a mix, sorts all years from cheap to expensive, and looks at "
+    "the <b>average year</b> and the <b>bad years</b>. The four tabs show each step with real numbers.",
+)
+ui.how_to_read(
+    "use the sidebar to pick two mixes and roll new years. <b>Story years</b> shows a set of years "
+    "chosen to include a China-only cutoff, so every step has something to show. This page uses the "
+    "historical chances without today's tension, so the story years stay the same."
 )
 
 t1, t2, t3, t4 = st.tabs(
@@ -344,3 +353,10 @@ with t4:
             "it depends on the assumptions, which is why we test them."
         )
     )
+
+ui.glossary()
+ui.next_step(
+    "pages/0_Start.py",
+    "Back to the start",
+    back=("pages/2_Data_and_sources.py", "Sources & numbers"),
+)

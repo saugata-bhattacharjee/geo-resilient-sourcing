@@ -1,4 +1,4 @@
-"""Page 2: exposure. Where Germany's chips come from, how concentrated that is,
+"""Step 1: where Germany's chips come from, how concentrated that is,
 and how tense the supplier countries are (research question 1).
 
 Reads the tables written by `uv run geosrc ingest all`.
@@ -10,13 +10,15 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from geosourcing import app_ui as ui
 from geosourcing.ingest.comext import product_group
 from geosourcing.ingest.gpr import with_country
 from geosourcing.ingest.store import load_table
 from geosourcing.risk import concentration, gpr_ratio, shares, with_eu
 from geosourcing.risk.exposure import annual_values
 
-st.set_page_config(page_title="Exposure · Geo-resilient chip sourcing", layout="wide")
+st.set_page_config(page_title="1 · Where our chips come from", layout="wide")
+ui.style()
 
 INK, MUTED, ACCENT, GRID = "#14212E", "#5B6670", "#B04A08", "#E5E1D8"
 BUCKET_COLOURS = {
@@ -46,16 +48,7 @@ GROUPS = {
 
 
 def layout(fig: go.Figure, height: int = 380, **kw) -> go.Figure:
-    fig.update_layout(
-        height=height,
-        margin=dict(l=10, r=10, t=10, b=10),
-        plot_bgcolor="white",
-        legend=dict(orientation="h", y=-0.2),
-        **kw,
-    )
-    fig.update_xaxes(gridcolor=GRID)
-    fig.update_yaxes(gridcolor=GRID)
-    return fig
+    return ui.chart(fig, height=height, **kw)
 
 
 @st.cache_data(show_spinner=False)
@@ -74,25 +67,41 @@ def load():
 
 trade, gpr, ppi = load()
 
-st.title("Exposure: where Germany's chips come from")
-st.caption(
-    "German imports by partner country (Eurostat Comext DS-045409), geopolitical risk "
-    "(Caldara and Iacoviello GPR index) and chip prices (US PPI, FRED)."
-)
-
 if trade is None:
+    ui.hero("Step 1 of 4 · Where our chips come from", "Where do Germany's chips come from?", "")
     st.error("No trade data yet. Run `uv run geosrc ingest all` in the terminal, then reload.")
     st.stop()
 
 # --- Controls ------------------------------------------------------------
 available = [g for g in GROUPS if g in set(trade["group"])]
 with st.sidebar:
-    st.header("Exposure settings")
+    st.subheader("Settings")
     group = st.radio("Product", available, format_func=GROUPS.get)
     values = annual_values(trade, group)
     years = sorted(values["year"].unique())
     year = st.select_slider("Year", years, value=years[-1])
     start = st.select_slider("Charts start in", years, value=max(years[0], 2005))
+
+by_bucket = shares(values, by="bucket")
+by_partner = shares(values)
+conc = concentration(values)
+now = by_bucket[by_bucket["year"] == year].set_index("bucket")["share"]
+c_now = conc.set_index("year").loc[year]
+cn = by_bucket[by_bucket["bucket"] == "CN"].set_index("year")["share"]
+cn_start = cn.get(start, cn.iloc[0])
+top_region = now.drop("Other", errors="ignore").idxmax()
+level = (
+    "high" if c_now.hhi_extra_eu >= 1800 else "moderate" if c_now.hhi_extra_eu >= 1000 else "low"
+)
+
+ui.hero(
+    "Step 1 of 4 · Where our chips come from",
+    "Where do Germany's chips come from?",
+    f"In {year}, <b>{now.get('CN', 0):.0%} of Germany's {('discrete chips' if group == 'discrete' else 'chip imports')} "
+    f"came from China</b>, {now.get('CN', 0) / cn_start:.1f} times its share in {start}. "
+    f"EU countries sent {c_now.eu_share:.0%}, but much of that is Asian chips passing through "
+    f"European hubs. Outside the EU, supply is <b>{level}ly concentrated</b> on a few countries.",
+)
 
 if group == "discrete_incl_pv":
     st.warning(
@@ -101,7 +110,6 @@ if group == "discrete_incl_pv":
         "again to get the chip-only codes.",
         icon="⚠️",
     )
-
 n_partners = values["partner"].nunique()
 if n_partners <= 30:
     st.info(
@@ -110,42 +118,88 @@ if n_partners <= 30:
         icon="ℹ️",
     )
 
-by_bucket = shares(values, by="bucket")
-by_partner = shares(values)
-conc = concentration(values)
-now = by_bucket[by_bucket["year"] == year].set_index("bucket")["share"]
-c_now = conc.set_index("year").loc[year]
+ui.cards(
+    [
+        ui.Stat("From China", f"{now.get('CN', 0):.0%}", f"{cn_start:.0%} in {start}", "accent"),
+        ui.Stat(
+            "Sent from EU countries",
+            f"{c_now.eu_share:.0%}",
+            "includes Asian chips routed through EU hubs",
+            "plain",
+        ),
+        ui.Stat(
+            "From Taiwan",
+            f"{now.get('TW', 0):.1%}",
+            "small for discrete chips; much larger for processors" if group == "discrete" else "",
+            "plain",
+        ),
+        ui.Stat(
+            "Concentration outside the EU",
+            level.capitalize(),
+            f"HHI {c_now.hhi_extra_eu:,.0f} of 10,000 (1,800+ counts as high)",
+            "bad" if level == "high" else "warn" if level == "moderate" else "good",
+        ),
+    ]
+)
 
-# --- KPI row ---------------------------------------------------------------
-k = st.columns(5)
-k[0].metric("China", f"{now.get('CN', 0):.1%}")
-k[1].metric("Taiwan", f"{now.get('TW', 0):.1%}")
-k[2].metric("Sent from EU members", f"{c_now.eu_share:.1%}")
-k[3].metric("HHI, all partners", f"{c_now.hhi_all:,.0f}")
-k[4].metric("HHI, non-EU partners", f"{c_now.hhi_extra_eu:,.0f}")
-st.caption(f"{year}, by value in euros. HHI runs from 0 to 10,000; higher means more concentrated.")
+# --- Main picture ---------------------------------------------------------------------------
+ui.section(
+    "How the picture changed", f"Share of import value by supplier region, {start}–{years[-1]}."
+)
+fig = go.Figure()
+d = by_bucket[by_bucket["year"] >= start]
+for b, colour in BUCKET_COLOURS.items():
+    s = d[d["bucket"] == b]
+    if s.empty:
+        continue
+    focus = b in ("CN", "EU")
+    fig.add_trace(
+        go.Scatter(
+            x=s["year"], y=s["share"] * 100, name=NAMES[b], mode="lines",
+            line=dict(color=colour if focus else colour, width=4 if focus else 1.5),
+            opacity=1 if focus else 0.55,
+        )
+    )  # fmt: skip
+last = d[d["year"] == d["year"].max()].set_index("bucket")["share"]
+if "CN" in last:
+    fig.add_annotation(
+        x=d["year"].max(),
+        y=last["CN"] * 100,
+        text=f"China {last['CN']:.0%}",
+        showarrow=False,
+        xanchor="left",
+        xshift=8,
+        font=dict(color=ACCENT, size=13),
+    )
+layout(
+    fig, height=420, yaxis_title="Share of import value (%)", margin=dict(l=10, r=80, t=20, b=10)
+)
+st.plotly_chart(fig, width="stretch")
+ui.how_to_read(
+    "each line is one supplier region's share of what Germany paid for imported chips. China (thick, "
+    "orange) and EU countries (thick, dark) are highlighted; the thin lines are the rest."
+)
+ui.takeaway(
+    "A German Tier-1 depends on China for more than a quarter of its discrete chips, a share that "
+    "has more than doubled. If China stops exports, as it did for Nexperia in October 2025, "
+    "there is no quick replacement: qualifying a new chip supplier takes months. That is why "
+    "step 2 asks how often such cutoffs happen."
+)
 
-left, right = st.columns(2)
+# --- Details ----------------------------------------------------------------------------------
+ui.section("The details")
+t1, t2, t3, t4, t5 = st.tabs(
+    [
+        "🏆 Largest partner countries",
+        "🎯 How concentrated?",
+        "🌡️ Today's tension",
+        "💲 Chip prices",
+        "⚠️ Limits of the data",
+    ]
+)
 
-with left:
-    st.subheader("Share of imports by supply region")
-    fig = go.Figure()
-    d = by_bucket[by_bucket["year"] >= start]
-    for b, colour in BUCKET_COLOURS.items():
-        s = d[d["bucket"] == b]
-        if s.empty:
-            continue
-        fig.add_trace(
-            go.Scatter(
-                x=s["year"], y=s["share"] * 100, name=NAMES[b], mode="lines",
-                line=dict(color=colour, width=3 if b in ("CN", "TW") else 1.5),
-            )
-        )  # fmt: skip
-    layout(fig, yaxis_title="Share of import value (%)")
-    st.plotly_chart(fig, width="stretch")
-
-with right:
-    st.subheader(f"Largest partners in {year}")
+with t1:
+    st.markdown(f"**Largest partners in {year}**")
     top = by_partner[by_partner["year"] == year].nlargest(12, "share").iloc[::-1]
     eurostat_names = (
         trade.drop_duplicates("partner")
@@ -164,13 +218,17 @@ with right:
             textposition="outside",
         )
     )  # fmt: skip
-    layout(fig, xaxis_title="Share (%)", xaxis=dict(range=[0, top["share"].max() * 100 * 1.45]))
+    layout(
+        fig,
+        xaxis_title="Share (%)",
+        xaxis=dict(range=[0, top["share"].max() * 100 * 1.45]),
+        showlegend=False,
+    )
     st.plotly_chart(fig, width="stretch")
+    st.caption(f"{year}, by value in euros. Colours as in the main chart; grey = other countries.")
 
-left2, right2 = st.columns(2)
-
-with left2:
-    st.subheader("Concentration over time (HHI)")
+with t2:
+    st.markdown("**Concentration over time (HHI: 0 = spread out, 10,000 = one country)**")
     d = conc[conc["year"] >= start]
     fig = go.Figure()
     fig.add_trace(
@@ -202,8 +260,8 @@ with left2:
         "merger guidelines; a reference point, not a rule for supply markets."
     )
 
-with right2:
-    st.subheader("Geopolitical tension against its own normal")
+with t3:
+    st.markdown("**Geopolitical tension now, against each country's own normal**")
     if gpr is None:
         st.info("No GPR data yet. Run `uv run geosrc ingest gpr`.")
     else:
@@ -227,22 +285,25 @@ with right2:
             "This ratio scales each country's base cutoff chance; it is not a probability."
         )
 
-if ppi is not None:
-    st.subheader("Semiconductor producer prices (US PPI, Dec 1984 = 100)")
-    p = ppi[ppi["date"] >= pd.Timestamp(f"{start}-01-01")]
-    fig = go.Figure(go.Scatter(x=p["date"], y=p["value"], line=dict(color=INK, width=2)))
-    layout(fig, height=300, yaxis_title="Index")
-    st.plotly_chart(fig, width="stretch")
-    last = ppi.iloc[-1]
-    dec = ppi[ppi["date"] == pd.Timestamp(f"{last.date.year - 1}-12-01")]
-    if not dec.empty:
-        change = last.value / dec.value.iloc[0] - 1
-        st.caption(
-            f"{last.date:%B %Y}: {last.value:.1f}, {change:+.0%} since December "
-            f"{last.date.year - 1}. US producer prices, used as a trend signal only."
-        )
+with t4:
+    if ppi is None:
+        st.info("No price data yet. Run `uv run geosrc ingest ppi`.")
+    else:
+        st.markdown("**Semiconductor producer prices (US PPI, Dec 1984 = 100)**")
+        p = ppi[ppi["date"] >= pd.Timestamp(f"{start}-01-01")]
+        fig = go.Figure(go.Scatter(x=p["date"], y=p["value"], line=dict(color=INK, width=2)))
+        layout(fig, height=300, yaxis_title="Index")
+        st.plotly_chart(fig, width="stretch")
+        last = ppi.iloc[-1]
+        dec = ppi[ppi["date"] == pd.Timestamp(f"{last.date.year - 1}-12-01")]
+        if not dec.empty:
+            change = last.value / dec.value.iloc[0] - 1
+            st.caption(
+                f"{last.date:%B %Y}: {last.value:.1f}, {change:+.0%} since December "
+                f"{last.date.year - 1}. US producer prices, used as a trend signal only."
+            )
 
-with st.expander("How to read this page (limits to state in the paper)"):
+with t5:
     st.markdown(
         "- **Origin versus consignment.** For non-EU partners Comext records the country of origin; "
         "for EU partners, the member state the goods came from. Chips 'from the Netherlands' "
@@ -254,3 +315,10 @@ with st.expander("How to read this page (limits to state in the paper)"):
         "- **Tier-1 view.** These are imports into Germany as a whole, a proxy for the exposure of "
         "the Tier-1 supplier in our case, not its own purchase data."
     )
+
+ui.glossary()
+ui.next_step(
+    "pages/3_Country_risk.py",
+    "Step 2 · How often supply breaks",
+    back=("pages/0_Start.py", "Start here"),
+)

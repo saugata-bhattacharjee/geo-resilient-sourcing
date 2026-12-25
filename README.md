@@ -1,6 +1,10 @@
 # Geo-resilient sourcing portfolios for automotive semiconductors
 
 [![CI](https://github.com/saugata-bhattacharjee/geo-resilient-sourcing/actions/workflows/ci.yml/badge.svg)](https://github.com/saugata-bhattacharjee/geo-resilient-sourcing/actions/workflows/ci.yml)
+[![Open the dashboard](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://geo-resilient-sourcing.streamlit.app/)
+
+**Live dashboard:** https://geo-resilient-sourcing.streamlit.app/ (invite-only; ask the authors for access).
+It updates by itself after every push to `main`.
 
 Seminar project for **Strategic Sourcing and Purchasing** (Prof. Dr. Fadi Mohsen),
 M.Sc. Supply Chain Management, SRH University of Applied Sciences, Cologne.
@@ -50,6 +54,8 @@ Or in the browser: **Code → Codespaces → Create codespace**. The dashboard o
 
 ## The dashboard
 
+![Start page: the question, the answer and the headline numbers](docs/images/start.jpg)
+
 | Page | Question it answers |
 | --- | --- |
 | Start here | The question, the answer, and the Nexperia replay |
@@ -59,6 +65,10 @@ Or in the browser: **Code → Codespaces → Create codespace**. The dashboard o
 | 4 · What if? | Does the advice hold in stress years and when inputs change? |
 | How the model works | The method, step by step |
 | Sources & numbers | Every input with its source, range and status |
+
+| The best way to buy | What if? Seven bad years replayed |
+| --- | --- |
+| ![Today's mix against the best mix](docs/images/best-mix.jpg) | ![Cost of seven stress years for three mixes](docs/images/stress-years.jpg) |
 
 ## Layout
 

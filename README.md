@@ -90,8 +90,4 @@ Or in the browser: **Code → Codespaces → Create codespace**. The dashboard o
 The online version of the dashboard therefore shows the Statista and EM-DAT tables as
 "local version only". The model itself runs fully without them.
 
-## Use of AI tools
 
-The code, tests and dashboard were written with an AI coding assistant (Claude, Anthropic)
-and reviewed by the authors. The text of the paper is written by the authors. This is
-declared in the paper.

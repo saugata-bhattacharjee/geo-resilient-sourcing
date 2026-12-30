@@ -10,11 +10,10 @@ st.set_page_config(
     page_title="Chip sourcing for a German Tier-1",
     page_icon="🔌",
     layout="wide",
-    initial_sidebar_state="expanded",
 )
 
 pages = {
-    "": [
+    "Start": [
         st.Page("pages/0_Start.py", title="Start here", icon=":material/home:", default=True),
     ],
     "The story": [
@@ -36,4 +35,4 @@ pages = {
         ),
     ],
 }
-st.navigation(pages).run()
+st.navigation(pages, position="top").run()

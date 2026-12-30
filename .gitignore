@@ -28,3 +28,6 @@ data/raw/**
 data/processed/statista_*
 # EM-DAT (CRED/UCLouvain) is free for non-commercial use only: keep its tables local too.
 data/processed/emdat_*
+
+# Paper drafts and exports stay local (the repository is public)
+*.docx

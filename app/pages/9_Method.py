@@ -31,8 +31,8 @@ from geosourcing.simulate.explain import (
 st.set_page_config(page_title="How the model works", layout="wide")
 ui.style()
 
-INK, MUTED, ACCENT, GRID, NORMAL = "#14212E", "#5B6670", "#B04A08", "#E5E1D8", "#B8BEC6"
-SECOND = "#2F6DB5"
+INK, MUTED, ACCENT, GRID, NORMAL = ui.INK, ui.MUTED, ui.BAD, ui.LINE, ui.SOFT
+SECOND = ui.ACCENT
 N_YEARS, SHOW = 10_000, 20
 
 
@@ -67,12 +67,12 @@ names = list(a0.portfolios)
 if "seed" not in st.session_state:
     st.session_state.seed = story_seed()
 
-with st.sidebar:
-    st.header("Method settings")
+hero_col, panel = ui.top()
+with panel:
     name_a = st.selectbox(
-        "Portfolio A", names, index=names.index("All China") if "All China" in names else 0
+        "Mix A", names, index=names.index("All China") if "All China" in names else 0
     )
-    name_b = st.selectbox("Portfolio B (step 4)", names, index=len(names) - 1)
+    name_b = st.selectbox("Mix B (to compare in step 4)", names, index=len(names) - 1)
     alpha = st.select_slider(
         "Bad-case tail",
         [0.90, 0.95, 0.99],
@@ -91,18 +91,20 @@ w_a, w_b = m.weights(a.portfolios[name_a]), m.weights(a.portfolios[name_b])
 costs = portfolio_costs(m, F, np.vstack([w_a, w_b]))
 tail_pct = round((1 - alpha) * 100)
 
-ui.hero(
-    "Behind the numbers · How the model works",
-    "How does the model decide what a mix costs?",
-    "It plays out thousands of possible years. In each, some countries are cut off for some weeks; "
-    "the model prices that year for a mix, sorts all years from cheap to expensive, and looks at "
-    "the <b>average year</b> and the <b>bad years</b>. The four tabs show each step with real numbers.",
-)
-ui.how_to_read(
-    "use the sidebar to pick two mixes and roll new years. <b>Story years</b> shows a set of years "
-    "chosen to include a China-only cutoff, so every step has something to show. This page uses the "
-    "historical chances without today's tension, so the story years stay the same."
-)
+with hero_col:
+    ui.hero(
+        "Behind the numbers · How the model works",
+        "How does the model decide what a mix costs?",
+        "It plays out thousands of possible years. In each, some countries are cut off for some weeks; "
+        "the model prices that year for a mix, sorts all years from cheap to expensive, and looks at "
+        "the <b>average year</b> and the <b>bad years</b>. The four tabs show each step with real numbers.",
+    )
+with hero_col:
+    ui.how_to_read(
+        "use the panel on the right to pick two mixes and roll new years. <b>Story years</b> shows a set of years "
+        "chosen to include a China-only cutoff, so every step has something to show. This page uses the "
+        "historical chances without today's tension, so the story years stay the same."
+    )
 
 t1, t2, t3, t4 = st.tabs(
     [
@@ -133,7 +135,7 @@ with t1:
     fig = go.Figure(
         go.Heatmap(
             z=wl.values, x=wl.columns, y=wl.index, text=text, texttemplate="%{text}",
-            colorscale=[[0, "#FFFFFF"], [0.001, "#F6D9C4"], [1, ACCENT]], zmin=0,
+            colorscale=[[0, "#FFFFFF"], [0.001, "#FFD9DA"], [1, ACCENT]], zmin=0,
             zmax=max(26, float(wl.values.max())), showscale=False, xgap=3, ygap=3,
             hovertemplate="%{y} · %{x}: %{z:.1f} weeks without supply<extra></extra>",
         )

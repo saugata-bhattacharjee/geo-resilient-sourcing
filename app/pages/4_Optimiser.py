@@ -34,32 +34,39 @@ CARE = {
     "Safest": 1.0,
 }
 
-# --- Advanced settings (sidebar) ----------------------------------------------------------
-with st.sidebar:
-    st.subheader("Advanced settings")
+# --- Settings: the panel on the right of the page head -----------------------------------------
+hero_col, panel = ui.top()
+with panel:
+    care_label = st.select_slider(
+        "How careful should the buyer be?",
+        options=list(CARE),
+        value="Careful (recommended)",
+        key="care",
+        help="Cheapest: only the normal year counts. Safest: only the bad years count. "
+        "In between, both count (technically: the weight on CVaR in the objective).",
+    )
     view = st.radio(
         "Who pays when a missing chip stops the car plant?",
         ["A", "B", "C"],
         index=1,
         format_func=lambda v: {
-            "A": "A · only we lose our profit",
-            "B": "B · we also pay the carmaker's loss",
-            "C": "C · a whole car's revenue is lost",
+            "A": "Only we lose our profit",
+            "B": "We also pay the carmaker's loss",
+            "C": "A whole car's revenue is lost",
         }[v],
         help=" ".join(f"{k}: {t}." for k, t in views.items()),
     )
     use_gpr = st.toggle(
-        "Count today's tension",
+        "Count today's political tension",
         value=True,
         help="Raises each region's cutoff chance by its current geopolitical tension.",
     )
-    tail = st.select_slider(
-        "A bad year is…", ["worst 10%", "worst 5%", "worst 1%"], value="worst 5%"
-    )
-    alpha = {"worst 10%": 0.90, "worst 5%": 0.95, "worst 1%": 0.99}[tail]
-    n_years = st.select_slider("Simulated years", [2_000, 5_000, 10_000], value=10_000)
-    with st.expander("Capacity limits"):
-        st.caption("The most any region can supply. Defaults from config/assumptions.yaml.")
+    with st.expander("More settings"):
+        tail = st.select_slider(
+            "A bad year is…", ["worst 10%", "worst 5%", "worst 1%"], value="worst 5%"
+        )
+        n_years = st.select_slider("Simulated years", [2_000, 5_000, 10_000], value=10_000)
+        st.caption("The most any region can supply (%):")
         caps = {
             c: st.slider(
                 ui.region(c), 0, 100, int(round(a0.countries[c].max_share * 100)), 5, key=f"cap_{c}"
@@ -67,6 +74,7 @@ with st.sidebar:
             / 100
             for c in codes
         }
+    alpha = {"worst 10%": 0.90, "worst 5%": 0.95, "worst 1%": 0.99}[tail]
     if sum(caps.values()) < 1:
         st.error("The limits add up to less than 100%: no mix can meet them.")
         st.stop()
@@ -88,7 +96,6 @@ def frontier(view, use_gpr, n_years, alpha, caps_key):
 
 
 # --- The question and the choice ---------------------------------------------------------------
-care_label = st.session_state.get("care", "Careful (recommended)")
 h = result(view, use_gpr, n_years, alpha, CARE[care_label], caps_key)
 now, best = h.row(GERMANY_MIX), h.row(BEST)
 d_cost = best["expected_cost"] - now["expected_cost"]
@@ -96,52 +103,42 @@ d_cvar = best["cvar"] - now["cvar"]
 change = mix_change(codes, {c: ui.region(c) for c in codes}, h.current_mix, h.best_mix)
 biggest = change.loc[change["Change (points)"].abs().idxmax()]
 
-ui.hero(
-    "Step 3 of 4 · The best way to buy",
-    "Which mix of countries should we buy from?",
-    f"With a <b>{care_label.split(' (')[0].lower()}</b> buyer in mind, the best mix costs "
-    f"{ui.eur_k(abs(d_cost))} {'more' if d_cost > 0 else 'less'} in a normal year than today's, "
-    f"and <b>{ui.eur_k(abs(d_cvar))} {'less' if d_cvar < 0 else 'more'} in a bad year</b>. "
-    f"The biggest change: {biggest['Region']} {biggest['Change (points)']:+.0f} percentage points.",
-)
+with hero_col:
+    ui.hero(
+        "Step 3 of 4 · The best way to buy",
+        "Which mix of countries should we buy from?",
+        f"With a <b>{care_label.split(' (')[0].lower()}</b> buyer in mind, the best mix costs "
+        f"{ui.eur_k(abs(d_cost))} {'more' if d_cost > 0 else 'less'} in a normal year than today's, "
+        f"and <b>{ui.eur_k(abs(d_cvar))} {'less' if d_cvar < 0 else 'more'} in a bad year</b>. "
+        f"The biggest change: {biggest['Region']} {biggest['Change (points)']:+.0f} percentage points.",
+    )
 
-st.select_slider(
-    "How careful should the buyer be?",
-    options=list(CARE),
-    value=care_label,
-    key="care",
-    help="Cheapest: only the normal year counts. Safest: only the bad years count. "
-    "In between, both count (technically: the weight on CVaR in the objective).",
-)
 
-ui.cards(
-    [
-        ui.Stat(
-            "Normal year",
-            ui.eur_m(best["expected_cost"]),
-            f"{d_cost / now['expected_cost']:+.1%} vs today's mix ({ui.eur_m(now['expected_cost'])})",
-            "plain",
-        ),
-        ui.Stat(
-            "Bad year",
-            ui.eur_m(best["cvar"]),
-            f"{d_cvar / now['cvar']:+.1%} vs today's mix ({ui.eur_m(now['cvar'])})",
-            "good" if d_cvar < 0 else "warn",
-        ),
-        ui.Stat(
-            "Years with missing chips",
-            f"1 in {1 / best['p_shortage']:.0f}",
-            f"today's mix: 1 in {1 / now['p_shortage']:.0f} years",
-            "good" if best["p_shortage"] < now["p_shortage"] else "warn",
-        ),
-        ui.Stat(
-            "Cost of one missing chip",
-            f"€{h.shortage_cost:.2f}",
-            f"view {view}: {views[view].split(':')[0].lower()}",
-            "plain",
-        ),
-    ]
-)
+with hero_col:
+    ui.cards(
+        [
+            ui.Stat(
+                "Normal year",
+                ui.eur_m(best["expected_cost"]),
+                f"{d_cost / now['expected_cost']:+.1%} vs today's mix ({ui.eur_m(now['expected_cost'])})",
+                "plain",
+            ),
+            ui.Stat(
+                "Bad year",
+                ui.eur_m(best["cvar"]),
+                f"{d_cvar / now['cvar']:+.1%} vs today's mix ({ui.eur_m(now['cvar'])})",
+                "good" if d_cvar < 0 else "warn",
+            ),
+            ui.Stat(
+                "Years with missing chips",
+                f"1 in {1 / best['p_shortage']:.0f}",
+                f"today's mix: 1 in {1 / now['p_shortage']:.0f} years",
+                "good" if best["p_shortage"] < now["p_shortage"] else "warn",
+            ),
+        ]
+    )
+
+panel.caption(f"Cost of one missing chip in this view: €{h.shortage_cost:.2f}")
 
 # --- Main picture: what to change -------------------------------------------------------------
 ui.section(
@@ -153,7 +150,7 @@ with left:
     fig = go.Figure(
         go.Bar(
             x=order["Change (points)"], y=order["Region"], orientation="h",
-            marker_color=[ui.INK if v > 0 else ui.ACCENT for v in order["Change (points)"]],
+            marker_color=[ui.ACCENT if v > 0 else ui.BAD for v in order["Change (points)"]],
             text=[f"{v:+.0f}" for v in order["Change (points)"]], textposition="outside",
         )
     )  # fmt: skip
@@ -161,15 +158,15 @@ with left:
     ui.chart(
         fig,
         height=360,
-        title="Buy more (dark) or less (orange), in percentage points",
+        title="Buy more (teal) or less (coral), in percentage points",
         xaxis=dict(range=[-lim, lim], zeroline=True, zerolinecolor=ui.MUTED),
         showlegend=False,
     )
     st.plotly_chart(fig, width="stretch")
 with right:
     fig = go.Figure()
-    palette = ["#B04A08", "#E08A2E", "#C24E6B", "#3A9C7A", "#14212E", "#2F6DB5"]
-    for c, colour in zip(codes, palette, strict=False):
+    for c in codes:
+        colour = ui.REGION_COLOURS[c]
         vals = [h.current_mix.get(c, 0) * 100, h.best_mix.get(c, 0) * 100]
         fig.add_trace(go.Bar(
             y=["Today", "Best mix"], x=vals, orientation="h", name=ui.REGION_NAMES[c],
@@ -186,8 +183,8 @@ with right:
     )
     st.plotly_chart(fig, width="stretch")
 ui.how_to_read(
-    "left, the change per country: dark bars mean buy more, orange bars buy less. Right, the whole "
-    "basket today and in the best mix. Each mix stays within the capacity limits in the sidebar."
+    "left, the change per country: teal bars mean buy more, coral bars buy less. Right, the whole "
+    "basket today and in the best mix. Change how careful the buyer is in the panel at the top."
 )
 ui.takeaway(
     f"Most of the gain comes from <b>spreading purchases</b>: no single country should be able to "
@@ -198,16 +195,16 @@ ui.takeaway(
 )
 
 # --- Details ---------------------------------------------------------------------------------
-ui.section("The details")
-t1, t2, t3, t4, t5 = st.tabs(
-    [
-        "📈 The trade-off curve",
-        "🧾 All options",
-        "⚖️ Who pays for a line stop?",
-        "🏷️ Every mix compared",
-        "🛠️ How it works",
-    ]
-)
+with ui.details():
+    t1, t2, t3, t4, t5 = st.tabs(
+        [
+            "📈 The trade-off curve",
+            "🧾 All options",
+            "⚖️ Who pays for a line stop?",
+            "🏷️ Every mix compared",
+            "🛠️ How it works",
+        ]
+    )
 with t1:
     fr = frontier(view, use_gpr, n_years, alpha, caps_key)
     fig = go.Figure()

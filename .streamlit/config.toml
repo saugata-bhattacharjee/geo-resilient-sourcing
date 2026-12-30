@@ -1,16 +1,16 @@
 [theme]
 base = "light"
-primaryColor = "#B04A08"
-backgroundColor = "#F7F5F0"
-secondaryBackgroundColor = "#ECE8DF"
-textColor = "#14212E"
-linkColor = "#B04A08"
-borderColor = "#E5E1D8"
+primaryColor = "#00A6A6"
+backgroundColor = "#F4F7FB"
+secondaryBackgroundColor = "#E8EEF6"
+textColor = "#0B1F3A"
+linkColor = "#00A6A6"
+borderColor = "#DCE3EE"
 baseRadius = "0.6rem"
 font = "sans serif"
 
 [theme.sidebar]
-backgroundColor = "#EFEBE3"
+backgroundColor = "#EAF0F7"
 
 [server]
 headless = true

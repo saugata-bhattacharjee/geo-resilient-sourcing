@@ -27,12 +27,12 @@ from geosourcing.risk import benchmarks, costs
 st.set_page_config(page_title="Sources & numbers", layout="wide")
 ui.style()
 
-INK, MUTED, GRID = "#14212E", "#5B6670", "#E5E1D8"
+INK, MUTED, GRID = ui.INK, ui.MUTED, ui.LINE
 STATUS_COLOURS = {
-    "From data": "#3A7D5C",
-    "From literature": "#2F6DB5",
-    "Our assumption": "#C08A1E",
-    "Placeholder": "#B5452F",
+    "From data": ui.GOOD,
+    "From literature": ui.ACCENT,
+    "Our assumption": ui.WARN,
+    "Placeholder": ui.BAD,
 }
 BUCKET_NAMES = {
     "EU": "European Union",
@@ -214,7 +214,7 @@ with tabs[2]:
                     x=raw["share of imports"] * 100,
                     orientation="h",
                     name="Share of imports",
-                    marker_color="#B8BEC6",
+                    marker_color=ui.SOFT,
                 )
             )
             fig.add_trace(
@@ -223,7 +223,7 @@ with tabs[2]:
                     x=raw["share in the model"] * 100,
                     orientation="h",
                     name="Rescaled for the model",
-                    marker_color="#B04A08",
+                    marker_color=ui.ACCENT,
                 )
             )
             fig.update_layout(

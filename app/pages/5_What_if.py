@@ -19,13 +19,7 @@ st.set_page_config(page_title="4 · What if?", layout="wide")
 ui.style()
 
 N_YEARS = 10_000
-MIX_COLOURS = {
-    GERMANY_MIX: ui.INK,
-    "All China": "#C9B9A6",
-    "China + EU": "#8FA3B5",
-    "Friend-shored mix": "#3A9C7A",
-    "Best mix": ui.ACCENT,
-}
+MIX_COLOURS = ui.MIX_COLOURS
 
 
 @st.cache_data(show_spinner=False)
@@ -76,8 +70,6 @@ ui.cards(
                 "runs with one number changed", "good" if wins == len(others) else "warn"),
         ui.Stat("Saving in a bad year", f"{others['saving'].min():.0%} – {others['saving'].max():.0%}",
                 f"against today's mix (base case {base['saving']:.0%})", "accent"),
-        ui.Stat("China in the best mix", f"{rob.loc['CN', 'low']:.0%} – {rob.loc['CN', 'high']:.0%}",
-                f"over all runs (base case {rob.loc['CN', 'base']:.0%}, today {cn_today:.0%})", "warn"),
         ui.Stat("Six-month China cutoff", ui.eur_m(long_cut[GERMANY_MIX]),
                 f"today's mix · best mix {ui.eur_m(long_cut['Best mix'])} · "
                 f"all China {ui.eur_m(long_cut['All China'])}", "bad"),
@@ -125,7 +117,7 @@ ui.section(
 )
 names = list(reversed(torn.index))
 fig = go.Figure()
-for side, colour, label in (("low", "#2F6DB5", "Number at its low value"),
+for side, colour, label in (("low", ui.TODAY, "Number at its low value"),
                             ("high", ui.ACCENT, "Number at its high value")):  # fmt: skip
     fig.add_trace(go.Bar(
         y=names, x=torn.loc[names, side] / 1e6, orientation="h", name=label, marker_color=colour,
@@ -160,7 +152,7 @@ order = rob.sort_values("base")
 fig = go.Figure()
 fig.add_trace(go.Bar(
     y=[ui.region(c) for c in order.index], x=(order["high"] - order["low"]) * 100,
-    base=order["low"] * 100, orientation="h", marker_color="#E7DFD3", name="Range over all runs",
+    base=order["low"] * 100, orientation="h", marker_color="#CDEFEF", name="Range over all runs",
     hovertemplate="%{y}: %{base:.0f}% to %{x:.0f} points more<extra></extra>",
 ))  # fmt: skip
 fig.add_trace(go.Scatter(
@@ -185,11 +177,11 @@ ui.takeaway(
 )
 
 # --- Details ------------------------------------------------------------------------------------
-ui.section("The details")
-t1, t2, t3, t4, t5 = st.tabs(
-    ["🧾 Every run", "🌪️ The seven bad years", "🇵🇭 The Philippines check", "🧮 Stress table",
-     "🛠️ Method"]
-)  # fmt: skip
+with ui.details():
+    t1, t2, t3, t4, t5 = st.tabs(
+        ["🧾 Every run", "🌪️ The seven bad years", "🇵🇭 The Philippines check", "🧮 Stress table",
+         "🛠️ Method"]
+    )  # fmt: skip
 with t1:
     tab = sens.copy()
     tab["Side"] = tab["side"].map({"low": "low", "high": "high", "base": "—"})

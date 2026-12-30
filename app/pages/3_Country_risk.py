@@ -20,10 +20,10 @@ st.set_page_config(page_title="2 · How often supply breaks", layout="wide")
 ui.style()
 
 CAUSE_COLOURS = {
-    "natural": "#2F6DB5",
+    "natural": ui.TODAY,
     "industrial": ui.WARN,
-    "pandemic": "#7A8694",
-    "geopolitical": ui.ACCENT,
+    "pandemic": "#8B5CF6",
+    "geopolitical": ui.BAD,
 }
 CAUSE_ICON = {"natural": "🌋", "industrial": "🔥", "pandemic": "🦠", "geopolitical": "🏛️"}
 EMDAT_FILE = PROCESSED / "emdat_events.parquet"
@@ -74,7 +74,7 @@ ui.cards(
 )
 st.html(
     f"{ui.pill('15% or more a year', 'bad')}{ui.pill('8–15%', 'warn')}{ui.pill('under 8%', 'good')}"
-    "<span style='color:#5B6670;font-size:.85rem'> · chance that our supply from the country is cut "
+    "<span style='color:#5A6B82;font-size:.85rem'> · chance that our supply from the country is cut "
     "in a year, with today's tension</span>"
 )
 
@@ -112,17 +112,17 @@ ui.takeaway(
 )
 
 # --- Details -------------------------------------------------------------------------------------
-ui.section("The details")
-t1, t2, t3, t4, t5, t6 = st.tabs(
-    [
-        "📊 Numbers per country",
-        "🗂️ The event list",
-        "🌐 Shocks that hit many countries",
-        "🌍 Disaster check (EM-DAT)",
-        "🚫 Checked, not counted",
-        "🛠️ Method",
-    ]
-)
+with ui.details():
+    t1, t2, t3, t4, t5, t6 = st.tabs(
+        [
+            "📊 Numbers per country",
+            "🗂️ The event list",
+            "🌐 Shocks that hit many countries",
+            "🌍 Disaster check (EM-DAT)",
+            "🚫 Checked, not counted",
+            "🛠️ Method",
+        ]
+    )
 with t1:
     summary = pd.DataFrame(
         {

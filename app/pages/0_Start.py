@@ -58,26 +58,32 @@ ui.cards(
                 if cn is not None and 2005 in cn.index
                 else ""
             ),
-            "accent",
+            "bad",
         ),
         ui.Stat(
             "A bad year, today's mix",
             ui.eur_m(now["cvar"]),
             "average cost of the worst 5 in 100 years for a buyer of 10 million chips a year",
-            "warn",
+            "today",
         ),
         ui.Stat(
             "A bad year, best mix",
             ui.eur_m(best["cvar"]),
             f"{cvar_change:+.0%} in bad years, {cost_change:+.1%} in a normal year",
-            "good",
+            "accent",
         ),
-        ui.Stat(
-            "Numbers with a source",
-            f"{len(a.params()) - len(a.placeholders())} of {len(a.params())}",
-            "every number has a source or a stated assumption",
-            "good" if not a.placeholders() else "warn",
-        ),
+    ]
+)
+
+ui.built_with(
+    [
+        "🐍 Python",
+        "🎲 Monte Carlo simulation (10,000 years)",
+        "📐 Optimisation (CVaR linear programme)",
+        "🌍 Open data: Eurostat, GPR index, EM-DAT",
+        "📊 Streamlit + Plotly dashboard",
+        f"✅ {len(a.params()) - len(a.placeholders())} of {len(a.params())} inputs sourced",
+        "🧪 68 automated tests on GitHub",
     ]
 )
 
@@ -125,9 +131,7 @@ ui.section(
 left, right = st.columns([1.3, 1])
 with left:
     order = h.replay.sort_values()
-    colours = [
-        ui.ACCENT if n == BEST else ui.INK if n == GERMANY_MIX else ui.SOFT for n in order.index
-    ]
+    colours = [ui.MIX_COLOURS.get(n, ui.SOFT) for n in order.index]
     fig = go.Figure(
         go.Bar(
             x=order.values / 1e6, y=order.index, orientation="h", marker_color=colours,

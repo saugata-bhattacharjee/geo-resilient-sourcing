@@ -20,17 +20,8 @@ from geosourcing.risk.exposure import annual_values
 st.set_page_config(page_title="1 · Where our chips come from", layout="wide")
 ui.style()
 
-INK, MUTED, ACCENT, GRID = "#14212E", "#5B6670", "#B04A08", "#E5E1D8"
-BUCKET_COLOURS = {
-    "CN": "#B04A08",
-    "TW": "#8A5CB8",
-    "MY": "#E08A2E",
-    "PH": "#C24E6B",
-    "JP": "#3A9C7A",
-    "US": "#2F6DB5",
-    "EU": "#14212E",
-    "Other": "#9AA3AD",
-}
+INK, MUTED, ACCENT = ui.INK, ui.MUTED, ui.ACCENT
+BUCKET_COLOURS = ui.REGION_COLOURS
 NAMES = {
     "CN": "China", "TW": "Taiwan", "MY": "Malaysia", "PH": "Philippines", "JP": "Japan",
     "US": "United States", "EU": "EU member states", "Other": "Other countries",
@@ -72,15 +63,15 @@ if trade is None:
     st.error("No trade data yet. Run `uv run geosrc ingest all` in the terminal, then reload.")
     st.stop()
 
-# --- Controls ------------------------------------------------------------
+# --- Controls: the panel on the right of the page head ---------------------------------------
 available = [g for g in GROUPS if g in set(trade["group"])]
-with st.sidebar:
-    st.subheader("Settings")
-    group = st.radio("Product", available, format_func=GROUPS.get)
+hero_col, panel = ui.top()
+with panel:
+    group = st.radio("Which chips?", available, format_func=GROUPS.get)
     values = annual_values(trade, group)
     years = sorted(values["year"].unique())
-    year = st.select_slider("Year", years, value=years[-1])
-    start = st.select_slider("Charts start in", years, value=max(years[0], 2005))
+    year = st.select_slider("Show the year", years, value=years[-1])
+    start = st.select_slider("Compare with", years, value=max(years[0], 2005))
 
 by_bucket = shares(values, by="bucket")
 by_partner = shares(values)
@@ -94,14 +85,15 @@ level = (
     "high" if c_now.hhi_extra_eu >= 1800 else "moderate" if c_now.hhi_extra_eu >= 1000 else "low"
 )
 
-ui.hero(
-    "Step 1 of 4 · Where our chips come from",
-    "Where do Germany's chips come from?",
-    f"In {year}, <b>{now.get('CN', 0):.0%} of Germany's {('discrete chips' if group == 'discrete' else 'chip imports')} "
-    f"came from China</b>, {now.get('CN', 0) / cn_start:.1f} times its share in {start}. "
-    f"EU countries sent {c_now.eu_share:.0%}, but much of that is Asian chips passing through "
-    f"European hubs. Outside the EU, supply is <b>{level}ly concentrated</b> on a few countries.",
-)
+with hero_col:
+    ui.hero(
+        "Step 1 of 4 · Where our chips come from",
+        "Where do Germany's chips come from?",
+        f"In {year}, <b>{now.get('CN', 0):.0%} of Germany's {('discrete chips' if group == 'discrete' else 'chip imports')} "
+        f"came from China</b>, {now.get('CN', 0) / cn_start:.1f} times its share in {start}. "
+        f"EU countries sent {c_now.eu_share:.0%}, but much of that is Asian chips passing through "
+        f"European hubs. Outside the EU, supply is <b>{level}ly concentrated</b> on a few countries.",
+    )
 
 if group == "discrete_incl_pv":
     st.warning(
@@ -118,29 +110,24 @@ if n_partners <= 30:
         icon="ℹ️",
     )
 
-ui.cards(
-    [
-        ui.Stat("From China", f"{now.get('CN', 0):.0%}", f"{cn_start:.0%} in {start}", "accent"),
-        ui.Stat(
-            "Sent from EU countries",
-            f"{c_now.eu_share:.0%}",
-            "includes Asian chips routed through EU hubs",
-            "plain",
-        ),
-        ui.Stat(
-            "From Taiwan",
-            f"{now.get('TW', 0):.1%}",
-            "small for discrete chips; much larger for processors" if group == "discrete" else "",
-            "plain",
-        ),
-        ui.Stat(
-            "Concentration outside the EU",
-            level.capitalize(),
-            f"HHI {c_now.hhi_extra_eu:,.0f} of 10,000 (1,800+ counts as high)",
-            "bad" if level == "high" else "warn" if level == "moderate" else "good",
-        ),
-    ]
-)
+with hero_col:
+    ui.cards(
+        [
+            ui.Stat("From China", f"{now.get('CN', 0):.0%}", f"{cn_start:.0%} in {start}", "bad"),
+            ui.Stat(
+                "Sent from EU countries",
+                f"{c_now.eu_share:.0%}",
+                "includes Asian chips routed through EU hubs",
+                "accent",
+            ),
+            ui.Stat(
+                "Concentration outside the EU",
+                level.capitalize(),
+                f"HHI {c_now.hhi_extra_eu:,.0f} of 10,000 (1,800+ counts as high)",
+                "bad" if level == "high" else "warn" if level == "moderate" else "good",
+            ),
+        ]
+    )
 
 # --- Main picture ---------------------------------------------------------------------------
 ui.section(
@@ -169,7 +156,7 @@ if "CN" in last:
         showarrow=False,
         xanchor="left",
         xshift=8,
-        font=dict(color=ACCENT, size=13),
+        font=dict(color=ui.BAD, size=13),
     )
 layout(
     fig, height=420, yaxis_title="Share of import value (%)", margin=dict(l=10, r=80, t=20, b=10)
@@ -177,7 +164,7 @@ layout(
 st.plotly_chart(fig, width="stretch")
 ui.how_to_read(
     "each line is one supplier region's share of what Germany paid for imported chips. China (thick, "
-    "orange) and EU countries (thick, dark) are highlighted; the thin lines are the rest."
+    "coral) and EU countries (thick, teal) are highlighted; the thin lines are the rest."
 )
 ui.takeaway(
     "A German Tier-1 depends on China for more than a quarter of its discrete chips, a share that "
@@ -187,16 +174,16 @@ ui.takeaway(
 )
 
 # --- Details ----------------------------------------------------------------------------------
-ui.section("The details")
-t1, t2, t3, t4, t5 = st.tabs(
-    [
-        "🏆 Largest partner countries",
-        "🎯 How concentrated?",
-        "🌡️ Today's tension",
-        "💲 Chip prices",
-        "⚠️ Limits of the data",
-    ]
-)
+with ui.details():
+    t1, t2, t3, t4, t5 = st.tabs(
+        [
+            "🏆 Largest partner countries",
+            "🎯 How concentrated?",
+            "🌡️ Today's tension",
+            "💲 Chip prices",
+            "⚠️ Limits of the data",
+        ]
+    )
 
 with t1:
     st.markdown(f"**Largest partners in {year}**")
@@ -213,7 +200,7 @@ with t1:
     fig = go.Figure(
         go.Bar(
             x=top["share"] * 100, y=labels, orientation="h",
-            marker_color=[BUCKET_COLOURS.get(p, "#9AA3AD") for p in top["partner"]],
+            marker_color=[BUCKET_COLOURS.get(p, ui.SOFT) for p in top["partner"]],
             text=[f"{s:.1%}  ·  €{v / 1e9:.2f}bn" for s, v in zip(top["share"], top["value"], strict=False)],
             textposition="outside",
         )
